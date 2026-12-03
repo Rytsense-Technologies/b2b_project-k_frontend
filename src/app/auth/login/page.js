@@ -17,6 +17,8 @@ import { getApiErrorMessage, isCredentialFailure } from '@/lib/api/errors';
 import { getPostLoginPath, isB2bRole, isPortalRole } from '@/lib/auth/rbac';
 import { clearTokens } from '@/lib/tokens';
 import ClientOnly from '@/components/shared/ClientOnly';
+import SwitchAccountDialog from '@/components/shared/SwitchAccountDialog';
+import { otherSignedInAccount } from '@/lib/auth/signedInAccount';
 
 const MAX_ATTEMPTS = 3;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -60,6 +62,8 @@ function LoginForm() {
   const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(false);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
+  // D-33: the account a sign-in would replace, and what was typed, until the person decides.
+  const [pending, setPending] = useState(null);
 
   const tenantSlug = searchParams.get('tenant');
 
@@ -123,7 +127,7 @@ function LoginForm() {
   const isLockedOut = lockoutRemaining > 0;
   const lockoutMinutes = Math.ceil(lockoutRemaining / 60000);
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data, switching = false) => {
     if (checkLockout()) {
       toast.error(`Too many failed attempts. Try again in ${lockoutMinutes} minutes.`);
       return;
@@ -131,6 +135,11 @@ function LoginForm() {
 
     setLoading(true);
     try {
+      const current = switching ? '' : await otherSignedInAccount(data.email);
+      if (current) {
+        setPending({ current, data });
+        return;
+      }
       const session = await loginWithRbac(data.email, data.password, tenantSlug);
 
       if (!session?.user?.email) {
@@ -168,6 +177,12 @@ function LoginForm() {
         permissions,
         onboarding_complete: isB2b ? true : (session.onboarding_complete ?? true),
       }));
+
+      // D-34: last-login wins — other tabs reload to the new session.
+      try {
+        const { publishSessionChange } = await import('@/lib/auth/sessionSync');
+        publishSessionChange('login', user.id);
+      } catch { /* ignore */ }
 
       const displayName = user.first_name || user.name || 'there';
       toast.success(`Welcome back, ${displayName}!`);
@@ -231,7 +246,7 @@ function LoginForm() {
               </a>
             </>
           ) : (
-            <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <form method="post" onSubmit={handleSubmit((data) => onSubmit(data))} noValidate>
               <Controller
                 control={control}
                 name="email"
@@ -276,6 +291,15 @@ function LoginForm() {
           Access is by invitation from your administrator.
         </p>
       </div>
+      <SwitchAccountDialog
+        current={pending?.current}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          const { data } = pending;
+          setPending(null);
+          onSubmit(data, true);
+        }}
+      />
     </div>
   );
 }

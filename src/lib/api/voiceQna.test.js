@@ -102,4 +102,32 @@ describe('voice tutor quota and size errors', async () => {
     expect(voiceQnaErrorMessage(413, { detail: 'The request is too large (limit 1024 KB).' })).toBe('The request is too large (limit 1024 KB).');
     expect(voiceQnaErrorMessage(413, {})).toBe('That message is too long. Shorten it and try again.');
   });
+
+  it("D-74: a 503 shows the server's own sentence (what the student can do), not the generic line", () => {
+    const busy = 'The voice tutor is not available right now. Please try again in a few minutes, or type your question instead.';
+    expect(voiceQnaErrorMessage(503, { detail: busy })).toBe(busy);
+    expect(voiceQnaCanRetry(503, { detail: busy })).toBe(true);
+    // no sentence, or a proxy page / JSON blob: the clear generic line
+    expect(voiceQnaErrorMessage(503, {})).toBe('Voice assistant is unavailable. Try again later.');
+    expect(voiceQnaErrorMessage(503, { detail: '<html><body>503 Service Unavailable</body></html>' })).toBe('Voice assistant is unavailable. Try again later.');
+    expect(voiceQnaErrorMessage(503, { detail: '{"error":"x"}' })).toBe('Voice assistant is unavailable. Try again later.');
+    expect(voiceQnaErrorMessage(502, { detail: 'Something went wrong while processing your request.' })).toBe('Voice assistant is unavailable. Try again later.');
+  });
+
+  it('D-74: the reason the tutor gives when it leaves decides what the student reads', async () => {
+    const { callEndedReason, tutorLeftError } = await import('./voiceQna');
+    const msg = (reason) => new TextEncoder().encode(JSON.stringify({ type: 'call_ended', reason }));
+    expect(callEndedReason(msg('service_unavailable'), 'call_ended')).toBe('service_unavailable');
+    expect(callEndedReason(msg('service_unavailable'), 'other')).toBe(null);
+    expect(callEndedReason(new TextEncoder().encode('not json'), 'call_ended')).toBe(null);
+    // out of credits: plainly unavailable now, and typing works
+    const credits = tutorLeftError('service_unavailable');
+    expect(credits.message).toMatch(/unavailable right now.*type your question/);
+    expect(credits.message).not.toMatch(/left the session/);
+    expect(tutorLeftError('service_error').title).toBe('The voice tutor is unavailable right now');
+    // a normal end is not an error; a tutor that vanished without a word keeps the old message
+    expect(tutorLeftError('student_goodbye')).toBe(null);
+    expect(tutorLeftError('time_limit')).toBe(null);
+    expect(tutorLeftError(null).title).toBe('The tutor left the session');
+  });
 });

@@ -141,7 +141,16 @@ export default function QuirriSelect({
         triggerRef.current?.focus();
       }
     };
-    const onReposition = () => placeMenu();
+    const onReposition = () => {
+      const el = triggerRef.current;
+      if (!el) return;
+      // D-16: a list whose field scrolled under the top bar (or off the screen) must not float over the page.
+      const bar = el.closest('.q-app-shell')?.querySelector('.topbar');
+      const top = bar && !bar.contains(el) ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+      const r = el.getBoundingClientRect();
+      if (r.top < top - 1 || r.bottom > window.innerHeight + 1) close();
+      else placeMenu();
+    };
     document.addEventListener('mousedown', onDoc);
     // Capture phase: close the menu before a surrounding modal sees Escape.
     document.addEventListener('keydown', onKey, true);

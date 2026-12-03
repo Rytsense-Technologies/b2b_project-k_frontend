@@ -1,8 +1,11 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import { Icon } from '@/components/student/ui';
 import RefreshingVideo from '@/components/shared/RefreshingVideo';
+import TopicMarkers from '@/components/shared/TopicMarkers';
+import { eduVideoApi } from '@/lib/api/admin/eduVideo';
 
 /**
  * Plays a finished edu_video job inline instead of only offering a bare
@@ -24,15 +27,42 @@ export function watchHref(jobId, title) {
 
 export default function VideoPreviewModal({ open, onClose, title, src, jobId }) {
   const href = watchHref(jobId, title);
+  const videoRef = useRef(null);
+  const [markers, setMarkers] = useState([]);
+  const [time, setTime] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [open, src]);
+  useEffect(() => {
+    setMarkers([]);
+    setTime(0);
+    if (!open || !jobId) return undefined;
+    let alive = true;
+    // A video made before topics existed simply shows none.
+    eduVideoApi.timeline(jobId).then((d) => { if (alive) setMarkers(d?.markers || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, [open, jobId]);
   return (
     <QuirriModal open={open} onClose={onClose} title={title || 'Video preview'} wide>
-      {src ? (
+      {src && failed ? (
+        <p role="alert" style={{ margin: 0, fontSize: 14, lineHeight: '22px' }}>
+          This video can&apos;t be played. It may have been removed, or you may not have access to it. Close this window and try again.
+        </p>
+      ) : src ? (
         <div className="fa-video">
           <div className="fa-video-stage">
-            <RefreshingVideo controls autoPlay src={src}>
+            <RefreshingVideo ref={videoRef} controls autoPlay src={src} onError={() => setFailed(true)} onTimeUpdate={(e) => setTime(Math.floor(e.currentTarget.currentTime))}>
               Your browser does not support embedded video playback.
             </RefreshingVideo>
           </div>
+          <TopicMarkers
+            markers={markers}
+            time={time}
+            onSeek={(s) => {
+              if (!videoRef.current) return;
+              videoRef.current.currentTime = s;
+              videoRef.current.play?.().catch(() => {});
+            }}
+          />
           {href ? (
             <div className="fa-video-foot">
               <span><Icon name="info" size={16} /> Want a bigger view? Open it in a new tab.</span>

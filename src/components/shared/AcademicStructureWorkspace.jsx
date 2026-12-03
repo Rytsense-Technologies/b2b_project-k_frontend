@@ -1,8 +1,10 @@
 'use client';
 
+import { applyApiFieldErrors } from '@/lib/api/errors';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { editResolver } from '@/lib/validation/editResolver';
 import toast from 'react-hot-toast';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import { QuirriRHFField, QuirriSelect, AssignedCodeField } from '@/components/superadmin/quirri-ui';
@@ -30,13 +32,14 @@ import { isUuid } from '@/lib/utils';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { useUrlState } from '@/hooks/useUrlState';
-import { nextCodeFromList, nextCodeFor, codesOf, createOmittingCode } from '@/lib/ids/uniqueSeries';
+import { createOmittingCode, SUBJECT_CODE_EDIT_HINT, SUBJECT_CODE_NEW_HINT } from '@/lib/ids/uniqueSeries';
 import {
   MAX_PROGRAMME_SEMESTERS,
   programmeCreateSchema,
   programmeUpdateSchema,
   semesterSchema,
   subjectSchema,
+  subjectUpdateSchema,
   chapterSchema,
 } from '@/lib/validation';
 
@@ -73,8 +76,9 @@ function plural(n, word) {
 /* ------------------------------------------------------------ programme form */
 function ProgrammeModal({ programme, colleges, defaults, fixedCollege = false, onClose, onSaved }) {
   const editing = Boolean(programme);
-  const { control, handleSubmit, setValue } = useForm({
-    resolver: zodResolver(editing ? programmeUpdateSchema : programmeCreateSchema),
+  const { control, handleSubmit, setValue, setError } = useForm({
+    // D-50: a saved name older than the name rules does not block editing the rest.
+    resolver: editing ? editResolver(programmeUpdateSchema, () => ({ name: programme.name })) : zodResolver(programmeCreateSchema),
     defaultValues: editing
       ? {
         name: programme.name,
@@ -86,7 +90,7 @@ function ProgrammeModal({ programme, colleges, defaults, fixedCollege = false, o
         college_id: defaults.college || '',
         department_id: defaults.department || '',
         name: '',
-        code: nextCodeFor('programme', []),
+        code: '',
         duration_years: '4',
         semesters_per_year: '2',
       },
@@ -97,22 +101,6 @@ function ProgrammeModal({ programme, colleges, defaults, fixedCollege = false, o
   const years = Number(useWatch({ control, name: 'duration_years' })) || 0;
   const perYear = Number(useWatch({ control, name: 'semesters_per_year' })) || 0;
   const total = years * perYear;
-
-  useEffect(() => {
-    if (editing) return undefined;
-    let cancelled = false;
-    (async () => {
-      try {
-        const code = await nextCodeFromList('programme', (page, pageSize) => (
-          fetchData(() => academicsApi.listPrograms({ page, page_size: pageSize, include_inactive: true }))
-        ));
-        if (!cancelled) setValue('code', code);
-      } catch {
-        /* API still allocates PRG-0001 on create if the preview is stale */
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [editing, setValue]);
 
   const { data: deptData, loading: deptLoading } = useAsyncResource(
     () => (!editing && collegeId
@@ -137,7 +125,7 @@ function ProgrammeModal({ programme, colleges, defaults, fixedCollege = false, o
       toast.success(editing ? 'Programme updated' : `Programme created with ${plural(total, 'semester')}`);
       onSaved(saved);
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not save the programme'));
+      if (!applyApiFieldErrors(err, setError, { values })) toast.error(apiErrorMessage(err, 'Could not save the programme'));
     } finally {
       setSaving(false);
     }
@@ -221,7 +209,7 @@ function ProgrammeModal({ programme, colleges, defaults, fixedCollege = false, o
 
         <FormSection n={editing ? 1 : 2} title="Programme" sub="The name students and staff will see, and an auto-assigned code.">
           <div className="grid2">
-            <QuirriRHFField control={control} name="name" fieldType="academicLabel" label="Programme name" placeholder="e.g. B.E. Computer Science" />
+            <QuirriRHFField control={control} name="name" fieldType="programmeName" label="Programme name" placeholder="e.g. B.E. Computer Science" />
             <AssignedCodeField control={control} name="code" label="Programme code" editing={editing} />
           </div>
         </FormSection>
@@ -280,21 +268,26 @@ const SIMPLE_FORMS = {
   },
   subject: {
     schema: subjectSchema,
+    editSchema: subjectUpdateSchema,
     fields: [
-      { name: 'name', label: 'Subject name', placeholder: 'e.g. Engineering Mathematics I' },
-      { name: 'code', label: 'Subject code', assigned: true },
+      { name: 'name', label: 'Subject name', fieldType: 'subjectName', placeholder: 'e.g. Engineering Mathematics I' },
+      // The official university code, on create and on edit (D-25). Blank on create = automatic SUB- ID.
+      { name: 'code', label: 'Subject code', fieldType: 'subjectCode', hint: SUBJECT_CODE_EDIT_HINT, newHint: SUBJECT_CODE_NEW_HINT, placeholder: 'e.g. MA3151' },
     ],
   },
   chapter: {
     schema: chapterSchema,
-    fields: [{ name: 'title', label: 'Chapter title', placeholder: 'e.g. Matrices and Determinants' }],
+    fields: [{ name: 'title', label: 'Chapter title', fieldType: 'subjectName', placeholder: 'e.g. Matrices and Determinants' }],
   },
 };
 
 function SimpleFormModal({ kind, title, crumb, initial, submitLabel, onSubmit, onClose, editing = false }) {
   const cfg = SIMPLE_FORMS[kind];
-  const { control, handleSubmit } = useForm({
-    resolver: zodResolver(cfg.schema),
+  // A saved code can be changed but not emptied; a subject that never had one may stay without.
+  const schema = editing && cfg.editSchema && initial.code ? cfg.editSchema : cfg.schema;
+  const { control, handleSubmit, setError } = useForm({
+    // D-51/D-60: on edit, a saved name older than the name rules does not block the rest.
+    resolver: editing ? editResolver(schema, () => initial) : zodResolver(schema),
     defaultValues: initial,
     mode: 'onBlur',
   });
@@ -303,7 +296,7 @@ function SimpleFormModal({ kind, title, crumb, initial, submitLabel, onSubmit, o
   const save = handleSubmit(async (values) => {
     setSaving(true);
     try {
-      await onSubmit(values);
+      await onSubmit(values, setError);
     } finally {
       setSaving(false);
     }
@@ -326,10 +319,8 @@ function SimpleFormModal({ kind, title, crumb, initial, submitLabel, onSubmit, o
       )}
     >
       <form onSubmit={save} noValidate className="un-form sa-form">
-        {cfg.fields.map((f) => (
-          f.assigned ? (
-            <AssignedCodeField key={f.name} control={control} name={f.name} label={f.label} editing={editing} full />
-          ) : (
+        {cfg.fields.map((f) => {
+          return (
             <QuirriRHFField
               key={f.name}
               control={control}
@@ -337,11 +328,11 @@ function SimpleFormModal({ kind, title, crumb, initial, submitLabel, onSubmit, o
               fieldType={f.fieldType || 'academicLabel'}
               label={f.label}
               placeholder={f.placeholder}
-              hint={f.hint}
+              hint={!editing && f.newHint ? f.newHint : f.hint}
               full
             />
-          )
-        ))}
+          );
+        })}
       </form>
     </QuirriModal>
   );
@@ -759,7 +750,7 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
     }
   };
 
-  const submitSimple = (fn, okMessage) => async (values) => {
+  const submitSimple = (fn, okMessage) => async (values, setError) => {
     try {
       await fn(values);
       toast.success(okMessage);
@@ -768,7 +759,8 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
       await refreshAll();
       if (done) await done();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not save'));
+      const nameField = 'title' in values ? 'title' : 'name';
+      if (!applyApiFieldErrors(err, setError, { values, nameField })) toast.error(apiErrorMessage(err, 'Could not save'));
     }
   };
 
@@ -793,9 +785,11 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
       <ModuleHead
         chips={scopeChip}
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={() => setModal({ type: 'program-new' })}>
             <Icon name="plus" size={16} /> New programme
           </button>
+          </>
         )}
       />
       {header}
@@ -844,16 +838,21 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
           disabled={!college}
           options={departmentOptions}
         />
-        <SegTabs label="Show" options={STATUS_FILTERS} value={status} onChange={(v) => setUrl({ status: v })} />
-        {filtering ? (
-          <button
-            type="button"
-            className="sd-btn sd-btn--ghost sd-btn--sm"
-            onClick={() => { setSearchInput(''); setUrl({ q: '', department: '', status: 'active' }); }}
-          >
-            Clear filters
-          </button>
-        ) : null}
+        <SegTabs
+          label="Show"
+          options={STATUS_FILTERS}
+          value={status}
+          onChange={(v) => setUrl({ status: v })}
+          trailing={filtering ? (
+            <button
+              type="button"
+              className="sd-btn sd-btn--ghost sd-btn--sm"
+              onClick={() => { setSearchInput(''); setUrl({ q: '', department: '', status: 'active' }); }}
+            >
+              Clear
+            </button>
+          ) : null}
+        />
       </section>
 
       {programsError ? (
@@ -1061,11 +1060,11 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
           kind="subject"
           title="Add subject"
           crumb={`${programme?.name} · ${modal.semester.name}`}
-          initial={{ name: '', code: nextCodeFor('subject', codesOf(subjects)) }}
+          initial={{ name: '', code: '' }}
           submitLabel="Add subject"
           onClose={close}
           onSubmit={submitSimple(
-            (v) => createOmittingCode(() => academicsApi.createSubject(modal.semester.id, { name: v.name })),
+            (v) => createOmittingCode(() => academicsApi.createSubject(modal.semester.id, { name: v.name, code: v.code || undefined })),
             'Subject added',
           )}
         />
@@ -1079,7 +1078,10 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
           submitLabel="Save"
           editing
           onClose={close}
-          onSubmit={submitSimple((v) => academicsApi.updateSubject(modal.subject.id, { name: v.name }), 'Subject updated')}
+          onSubmit={submitSimple(
+            (v) => academicsApi.updateSubject(modal.subject.id, { name: v.name, ...(v.code ? { code: v.code } : {}) }),
+            'Subject updated',
+          )}
         />
       ) : null}
       {modal?.type === 'chapter-new' ? (
@@ -1099,6 +1101,7 @@ function AcademicStructure({ collegeId: fixedCollegeId = null, initialDepartment
           title="Rename chapter"
           crumb={modal.chapter.title}
           initial={{ title: modal.chapter.title }}
+          editing
           submitLabel="Save"
           onClose={close}
           onSubmit={submitSimple((v) => academicsApi.updateChapter(modal.chapter.id, { title: v.title }), 'Chapter renamed')}

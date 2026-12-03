@@ -132,9 +132,11 @@ function DepartmentsList() {
     <ModulePage className="ad-page pm-slice">
       <ModuleHead
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={() => setCreateOpen(true)}>
             <Icon name="plus" size={16} /> New department
           </button>
+          </>
         )}
       />
       <StructureTabs />
@@ -182,10 +184,10 @@ function DepartmentsList() {
               options={STATUS_FILTERS}
               value={url.status}
               onChange={(v) => setUrl({ status: v, page: '1' })}
+              trailing={filtered ? (
+                <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
+              ) : null}
             />
-            {filtered ? (
-              <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
-            ) : null}
           </>
         )}
       >

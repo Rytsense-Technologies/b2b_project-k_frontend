@@ -1,17 +1,7 @@
 /** India display formats for the Super Admin pages (design-system.md §5). */
 
-/** "+918939737559" / "8939737559" -> "+91 89397 37559". Anything else is returned trimmed. */
-export function formatIndianPhone(value) {
-  if (!value) return '';
-  const raw = String(value).trim();
-  const digits = raw.replace(/\D/g, '');
-  let local = null;
-  if (digits.length === 12 && digits.startsWith('91')) local = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith('0')) local = digits.slice(1);
-  else if (digits.length === 10) local = digits;
-  if (!local) return raw;
-  return `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
-}
+/** Single SoT with catalog filter / Zod (D-01 drawer +91 · D-05 no silent truncation). */
+export { formatIndianPhone } from '@/lib/validation/normalize';
 
 /** ISO timestamp -> "14 Oct 2026, 5:12 pm" (en-IN). Returns `fallback` when empty or invalid. */
 export function formatDateTime(value, fallback = '—') {

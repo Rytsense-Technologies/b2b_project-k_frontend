@@ -47,7 +47,7 @@ export function activeParam(value) {
 
 /** Positive page number from a URL string. */
 export function pageParam(value) {
-  return Math.max(1, Number(value) || 1);
+  return Math.min(10000, Math.max(1, Math.floor(Number(value)) || 1)); // the API's own limit
 }
 
 /** Total from a list response (falls back to the row count). */

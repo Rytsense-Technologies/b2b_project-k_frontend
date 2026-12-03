@@ -27,5 +27,11 @@ generated:
 # Notes
 Login **visuals are frozen**. Auth logic may change. New accounts never log in until [activation](/flows/account-activation.md). Profile edits: `PATCH /auth/me` (Indian mobile 10 digits starting 6–9). Super Admin Security can list recent sign-ins from `GET /audit-logs`.
 
+## Multi-tab session (D-33)
+
+**Last sign-in wins.** The cookies are shared by every tab. A sign-in / sign-out publishes `pk_auth_epoch` (`localStorage` + `BroadcastChannel`); other tabs drop their stored profile, reload and say why. Tab ids live in memory, so duplicated tabs also hear it, and a tab that slept checks when it becomes visible. Every request carries `X-Quirri-User` (the account the page was opened for); `get_current_user` (async and sync) answers **409** when the cookie belongs to someone else (`app/services/session_owner.py`), so a late click never writes as another account. No header = no check. Code: `src/lib/auth/sessionSync.js`, `SessionSync`.
+
+**E-mail change (D-26, merged API 2 Dec 2026).** An admin's change of an *activated* account is only a request ([users API](/api/users.md)). Settings (every portal) reads `GET /auth/me/email` → `{ email, pending_email, expires_at }`; while `pending_email` is set the Profile card shows "Confirm new email". The owner types the new address, the 6-digit code mailed to it and their current password: `POST /auth/me/email/confirm { email, code, current_password }`. Wrong password / code show on their fields (400), a taken address on the e-mail field (409). Success ends every session and outstanding link of the account, this one included: the page says "Email changed. Sign in again with your new email." and opens login. The old address is told about the request and the change.
+
 # Related
 [Auth API](/api/auth.md) · [users](/tables/users.md)

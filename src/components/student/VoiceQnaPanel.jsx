@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import toast from 'react-hot-toast';
 import { Icon, SectionState } from '@/components/student/ui';
-import { voiceQnaApi, voiceQnaCanRetry, voiceQnaErrorMessage } from '@/lib/api/voiceQna';
+import { callEndedReason, tutorLeftError, voiceQnaApi, voiceQnaCanRetry, voiceQnaErrorMessage } from '@/lib/api/voiceQna';
 import { formatLivekitError, livekitUrlFromApi } from '@/lib/livekitUrl';
 import { applyFieldFilter, FIELD_RULES } from '@/lib/validation';
 
@@ -33,6 +33,14 @@ export default function VoiceQnaPanel({
   const roomRef = useRef(null);
   const audioEls = useRef([]);
   const pollRef = useRef(null);
+  const chatRef = useRef(null);
+  const transcriptRef = useRef(null);
+  /** The conversation the student chose last: an answer or a poll of another one must not pull them back. */
+  const wantedRef = useRef(null);
+  /** When true, the next turns update scrolls .sl-chat to the newest message. */
+  const stickChatRef = useRef(true);
+  /** Force one scroll after opening a conversation or sending a typed question. */
+  const forceChatScrollRef = useRef(false);
 
   const [phase, setPhase] = useState('idle'); // idle | connecting | live
   // { kind: 'mic'|'http'|'audio', title, message, retry, detail? }
@@ -111,26 +119,39 @@ export default function VoiceQnaPanel({
     }
   }, []);
 
-  const loadDetail = useCallback(async (id, { quiet = false } = {}) => {
+  const loadDetail = useCallback(async (id, { quiet = false, scrollToEnd = false } = {}) => {
     if (!id) return;
+    if (!quiet) wantedRef.current = id;
+    if (wantedRef.current !== id) return;
     if (!quiet) setDetailLoading(true);
+    if (scrollToEnd) forceChatScrollRef.current = true;
     try {
       const data = await voiceQnaApi.get(id);
+      if (wantedRef.current !== id) return;
       setDetail(data);
       setSelectedId(id);
     } catch (err) {
-      if (!quiet) {
+      if (!quiet && wantedRef.current === id) {
         setDetail(null);
         toast.error(err?.message || 'Could not open this conversation.');
       }
     } finally {
-      if (!quiet) setDetailLoading(false);
+      if (!quiet && wantedRef.current === id) setDetailLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadList();
   }, [loadList, jobId]);
+
+  // Another chapter was chosen: a question typed now starts a conversation about that chapter.
+  useEffect(() => {
+    wantedRef.current = null;
+    setDetailLoading(false);
+    setSelectedId(null);
+    setDetail(null);
+    setConversationId(null);
+  }, [jobId]);
 
   // The tutor is slow to join: offer typing instead of a silent wait.
   const waitingForTutor = phase === 'connecting' || (phase === 'live' && !tutorJoined);
@@ -163,6 +184,7 @@ export default function VoiceQnaPanel({
 
   const startCall = async ({ resumeId } = {}) => {
     const targetJob = resumeId ? null : jobId;
+    const viewing = resumeId || wantedRef.current;
     if (!resumeId && !targetJob) {
       toast.error('Choose a chapter before asking a doubt.');
       return;
@@ -222,7 +244,10 @@ export default function VoiceQnaPanel({
     //    a browser <-> LiveKit network/microphone problem, not the backend.
     const id = ticket?.conversation_id;
     setConversationId(id);
-    setSelectedId(id);
+    if (wantedRef.current === viewing) {
+      wantedRef.current = id;
+      setSelectedId(id);
+    }
     const url = livekitUrlFromApi(ticket.livekit_url);
     try {
       const room = new Room();
@@ -231,14 +256,16 @@ export default function VoiceQnaPanel({
       room.on(RoomEvent.ParticipantConnected, () => setTutorJoined(true));
       // The tutor (agent) leaving mid-call - e.g. the speech service failed -
       // must not leave the student "talking" to an empty room.
+      // The tutor says why it is leaving (call_ended data message) just before it goes (D-74).
+      let endReason = null;
+      room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+        endReason = callEndedReason(payload, topic) || endReason;
+      });
       room.on(RoomEvent.ParticipantDisconnected, () => {
         if (roomRef.current !== room || room.remoteParticipants.size > 0) return;
-        failCall({
-          kind: 'tutor',
-          title: 'The tutor left the session',
-          message: 'The voice tutor stopped responding. Start a new session; if it keeps happening, the voice service may be unavailable.',
-          retry: true,
-        });
+        const error = tutorLeftError(endReason);
+        if (error) failCall(error);
+        else disconnectRoom(); // a normal end of the call (goodbye, silence, time limit)
       });
       room.on(RoomEvent.AudioPlaybackStatusChanged, () => setNeedsAudioUnlock(!room.canPlaybackAudio));
       room.on(RoomEvent.Disconnected, () => {
@@ -255,7 +282,7 @@ export default function VoiceQnaPanel({
       setNeedsAudioUnlock(!room.canPlaybackAudio);
       setPhase('live');
       if (id) {
-        loadDetail(id, { quiet: true });
+        loadDetail(id, { quiet: true, scrollToEnd: true });
         pollRef.current = setInterval(() => loadDetail(id, { quiet: true }), 5000);
       }
       loadList();
@@ -291,10 +318,12 @@ export default function VoiceQnaPanel({
   const removeConversation = async (id) => {
     try {
       await voiceQnaApi.remove(id);
+      if (wantedRef.current === id) wantedRef.current = null;
       if (selectedId === id) {
         setSelectedId(null);
         setDetail(null);
       }
+      if (conversationId === id) setConversationId(null);
       setConfirmDeleteId(null);
       toast.success('Conversation deleted.');
       await loadList();
@@ -306,18 +335,24 @@ export default function VoiceQnaPanel({
   const sendTyped = async (e) => {
     e.preventDefault();
     const text = typed.trim();
-    const target = conversationId || selectedId;
+    // The conversation on screen, not the last one that was spoken or typed in.
+    const target = selectedId || conversationId;
     if (!text || typeBusy || (!target && !jobId)) return;
     setTypeBusy(true);
     setTypeError('');
+    const asked = wantedRef.current;
     try {
       const reply = await voiceQnaApi.chat({ jobId, conversationId: target, text });
       setTyped('');
-      setConversationId(reply.conversation_id);
-      await loadDetail(reply.conversation_id, { quiet: true });
       loadList();
+      if (wantedRef.current !== asked) return; // another conversation was opened meanwhile: stay there
+      wantedRef.current = reply.conversation_id;
+      setConversationId(reply.conversation_id);
+      await loadDetail(reply.conversation_id, { quiet: true, scrollToEnd: true });
     } catch (err) {
-      setTypeError(err?.message || 'The tutor could not answer right now. Please try again.');
+      const message = err?.message || 'The tutor could not answer right now. Please try again.';
+      if (wantedRef.current === asked) setTypeError(message);
+      else toast.error(message);
     } finally {
       setTypeBusy(false);
     }
@@ -349,6 +384,33 @@ export default function VoiceQnaPanel({
   // Sessions where nothing was asked add noise - hide them (older API
   // responses without `has_questions` keep everything).
   const shownConversations = conversations.filter((c) => c.has_questions !== false || c.id === selectedId);
+
+  // Keep .sl-chat pinned to the newest message unless the student scrolled up to read history.
+  // Quiet 5s polls during a live call must not yank the scroll position.
+  useEffect(() => {
+    const el = chatRef.current;
+    if (!el || !turns.length) return;
+    const force = forceChatScrollRef.current;
+    forceChatScrollRef.current = false;
+    if (force || stickChatRef.current) {
+      el.scrollTop = el.scrollHeight;
+      stickChatRef.current = true;
+    }
+    // Opening a conversation or sending a question brings the reply and the input into view together (D-38).
+    if (force) transcriptRef.current?.scrollIntoView?.({ block: 'end' });
+  }, [turns, selectedId, detail?.id]);
+
+  // A failed send keeps the message, the box and Send on screen together.
+  useEffect(() => {
+    if (typeError) transcriptRef.current?.scrollIntoView?.({ block: 'end' });
+  }, [typeError]);
+
+  const onChatScroll = () => {
+    const el = chatRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickChatRef.current = distanceFromBottom < 48;
+  };
   const statusLabel = phase === 'connecting'
     ? 'Connecting'
     : phase === 'live' && tutorJoined
@@ -360,12 +422,18 @@ export default function VoiceQnaPanel({
   const isLive = phase === 'live';
   const isConnecting = phase === 'connecting';
   // Hidden while a call is really running: the live tutor does not see typed messages.
-  const showTypeBox = !(isLive && tutorJoined) && (typeChosen || slowJoin || Boolean(callError));
+  // Always there under an open conversation, so a follow-up never needs a trip back up the page (D-38).
+  const showTypeBox = !(isLive && tutorJoined)
+    && (typeChosen || slowJoin || Boolean(callError) || (phase === 'idle' && turns.length > 0));
 
   useEffect(() => {
-    if (!showTypeBox || !focusTypeBox.current) return;
+    if (!showTypeBox) return;
+    // The box can open by itself (voice failed, tutor slow to join): keep it on screen under the last reply.
+    if (turns.length || focusTypeBox.current) transcriptRef.current?.scrollIntoView?.({ block: 'end' });
+    if (!focusTypeBox.current) return;
     focusTypeBox.current = false;
     document.getElementById('sl-type-q')?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the box appears
   }, [showTypeBox]);
 
   return (
@@ -405,6 +473,9 @@ export default function VoiceQnaPanel({
                         onBlur={saveRename}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
+                            // D-74: without this the same Enter press also "clicks" the rename button that receives
+                            // focus after saving, so the edit box opened again straight away.
+                            e.preventDefault();
                             renameFocusId.current = row.id;
                             e.currentTarget.blur();
                           }
@@ -418,7 +489,7 @@ export default function VoiceQnaPanel({
                       <div className="hint">Enter saves, Esc cancels. Leave it empty for the automatic name.</div>
                     </div>
                   ) : (
-                    <button type="button" className="sl-session-open" onClick={() => loadDetail(row.id)} aria-pressed={active}>
+                    <button type="button" className="sl-session-open" onClick={() => loadDetail(row.id, { scrollToEnd: true })} aria-pressed={active}>
                       <b>{row.title || 'New conversation'}</b>
                       <small>
                         {row.document_title || 'Chapter'}
@@ -430,7 +501,11 @@ export default function VoiceQnaPanel({
                     <button
                       type="button"
                       className="sd-btn sd-btn--outline sd-btn--sm"
-                      onClick={() => startCall({ resumeId: row.id })}
+                      onClick={() => {
+                        // Pin transcript to newest immediately; quiet 5s polls still honour stick-to-bottom.
+                        loadDetail(row.id, { scrollToEnd: true });
+                        startCall({ resumeId: row.id });
+                      }}
                       disabled={phase !== 'idle'}
                     >
                       Continue
@@ -467,7 +542,11 @@ export default function VoiceQnaPanel({
       </section>
 
       <div className="sl-tutor-main">
-        <section className="sl-card sl-voice" aria-labelledby="sl-voice-h">
+        {/* JSX order (not CSS order): voice → transcript → ask — matches keyboard / screen reader. */}
+        <section
+          className={`sl-card sl-voice${turns.length ? ' is-compact' : ''}`}
+          aria-labelledby="sl-voice-h"
+        >
           <div className="sl-voice-bar">
             <span className="sl-inline">
               <Icon name="bookOpen" size={18} />
@@ -499,16 +578,18 @@ export default function VoiceQnaPanel({
 
           <div className="sl-voice-body">
             <h2 id="sl-voice-h">{isLive ? (tutorJoined ? 'I’m listening — ask your question' : 'Connecting you to your tutor…') : 'What would you like to understand?'}</h2>
-            <p>{isLive ? 'Speak naturally. A short silence ends the call.' : 'Ask a question about this chapter using your voice.'}</p>
+            {turns.length ? null : (
+              <p>{isLive ? 'Speak naturally. A short silence ends the call.' : 'Ask a question about this chapter using your voice.'}</p>
+            )}
             <span className={`sl-orb${isLive ? ' is-live' : ''}${isConnecting ? ' is-connecting' : ''}`} aria-hidden="true">
-              <span><Icon name="mic" size={34} /></span>
+              <span><Icon name="mic" size={turns.length ? 26 : 34} /></span>
             </span>
             {isLive || isConnecting ? (
               <button type="button" className="sd-btn sd-btn--outline" onClick={hangUp}>
                 <Icon name="phone" size={18} /> {isConnecting ? 'Cancel' : 'End session'}
               </button>
             ) : (
-              <button type="button" className="sd-btn sd-btn--amber sd-btn--lg" onClick={() => startCall()} disabled={!jobId}>
+              <button type="button" className={`sd-btn sd-btn--amber${turns.length ? '' : ' sd-btn--lg'}`} onClick={() => startCall()} disabled={!jobId}>
                 Start voice session
               </button>
             )}
@@ -519,27 +600,6 @@ export default function VoiceQnaPanel({
               </button>
             ) : null}
           </div>
-
-          {showTypeBox ? (
-            <form className="sl-ask" onSubmit={sendTyped}>
-              <div className="field">
-                <label htmlFor="sl-type-q">Type your question</label>
-                <textarea
-                  id="sl-type-q"
-                  rows={3}
-                  maxLength={TYPED_MAX}
-                  value={typed}
-                  readOnly={typeBusy}
-                  onChange={(e) => setTyped(applyFieldFilter('voiceQuestion', e.target.value, typed))}
-                />
-                <div className="hint">{slowJoin ? 'The tutor is taking a while to join. You can type here meanwhile.' : `Up to ${TYPED_MAX} characters.`}</div>
-              </div>
-              {typeError ? <SectionState tone="err" title="No answer yet">{typeError}</SectionState> : null}
-              <button type="submit" className="sd-btn sd-btn--teal" aria-disabled={typeBusy || !typed.trim() || (!jobId && !selectedId && !conversationId)}>
-                <Icon name="send" size={16} /> {typeBusy ? 'Waiting for the tutor…' : 'Send question'}
-              </button>
-            </form>
-          ) : null}
 
           {isLive && needsAudioUnlock ? (
             <div className="sl-audio-unlock" role="status">
@@ -568,11 +628,11 @@ export default function VoiceQnaPanel({
           </p>
         </section>
 
-        <section className="sl-card sl-transcript" aria-labelledby="sl-tr-h">
+        <section ref={transcriptRef} className="sl-card sl-transcript" aria-labelledby="sl-tr-h">
           <div className="sl-card-h">
             <h3 id="sl-tr-h" className="sl-inline"><Icon name="doc" size={18} /> Transcript{detail?.title ? <span className="sl-muted"> · {detail.title}</span> : null}</h3>
           </div>
-          <div className="sl-chat" aria-live="polite">
+          <div className="sl-chat" ref={chatRef} onScroll={onChatScroll} aria-live="polite">
             {detailLoading ? <SectionState title="Loading transcript…" /> : null}
             {!detailLoading && !turns.length ? (
               <p className="sl-dashed"><Icon name="doc" size={22} /> {isLive ? 'Your questions and answers appear here as they are saved.' : 'Your conversation will appear here once a session begins.'}</p>
@@ -587,6 +647,26 @@ export default function VoiceQnaPanel({
               </div>
             ))}
           </div>
+
+          {showTypeBox ? (
+            <form className="sl-ask" onSubmit={sendTyped}>
+              <div className="field">
+                <label htmlFor="sl-type-q">Type your question</label>
+                <textarea
+                  id="sl-type-q"
+                  rows={turns.length ? 2 : 3}
+                  maxLength={TYPED_MAX}
+                  value={typed}
+                  readOnly={typeBusy}
+                  onChange={(e) => setTyped(applyFieldFilter('voiceQuestion', e.target.value, typed))}
+                />
+                {typeError ? <div className="hint sl-ask-err" role="alert">{typeError}</div> : <div className="hint">{slowJoin ? 'The tutor is taking a while to join. You can type here meanwhile.' : `Up to ${TYPED_MAX} characters.`}</div>}
+              </div>
+              <button type="submit" className="sd-btn sd-btn--teal" aria-disabled={typeBusy || !typed.trim() || (!jobId && !selectedId && !conversationId)}>
+                <Icon name="send" size={16} /> {typeBusy ? 'Waiting for the tutor…' : 'Send question'}
+              </button>
+            </form>
+          ) : null}
         </section>
       </div>
     </div>

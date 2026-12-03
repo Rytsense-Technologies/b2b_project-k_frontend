@@ -1,4 +1,10 @@
-export { INDIA_COUNTRY, INDIA_STATES } from './constants';
+export {
+  INDIA_COUNTRY,
+  INDIA_STATES,
+  STATE_PIN_PREFIXES,
+  STATE_PINCODE_FIRST_DIGITS,
+  pincodeMatchesState,
+} from './constants';
 export {
   DISTRICTS_BY_STATE,
   getDistrictsForState,

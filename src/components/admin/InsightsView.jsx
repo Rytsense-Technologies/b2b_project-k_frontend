@@ -34,6 +34,7 @@ import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { formatPct } from '@/lib/superadmin/format';
 import { useTabParam, useUrlSearch, useUrlState } from '@/hooks/useUrlState';
 import { isInterviewOff } from '@/lib/product/interviewOff';
+import BreakText from '@/components/shared/BreakText';
 
 const STUDENT_PAGE = 20;
 
@@ -113,7 +114,7 @@ function ScoreCell({ value, pill = true }) {
 }
 
 function RiskList({ rows, limit, onMore, showDepartment = true }) {
-  if (!rows.length) return <Empty icon="tick" title="Nobody flagged" />;
+  if (!rows.length) return <Empty icon="tick" title="No one flagged" />;
   return (
     <ul className="ad-risk">
       {rows.slice(0, limit).map((s) => (
@@ -585,10 +586,10 @@ export default function InsightsView({
                     value={riskOnly}
                     onChange={setRiskOnly}
                     options={[{ value: 'all', label: 'All' }, { value: 'risk', label: 'Need attention', count: atRisk.length }]}
+                    trailing={studentFiltered ? (
+                      <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearStudents}>Clear</button>
+                    ) : null}
                   />
-                  {studentFiltered ? (
-                    <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearStudents}>Clear</button>
-                  ) : null}
                 </>
               )}
             >
@@ -616,7 +617,7 @@ export default function InsightsView({
                       <tbody>
                         {studentRows.map((s) => (
                           <tr key={s.id}>
-                            <td><b>{s.student}</b><small className="ad-cell-sub">{s.email}</small></td>
+                            <td><b>{s.student}</b><small className="ad-cell-sub"><BreakText>{s.email}</BreakText></small></td>
                             {college ? <td data-label="Department">{s.department || '—'}</td> : null}
                             <td data-label="Completion"><Meter value={s.completion} /></td>
                             <td className="num" data-label="Watch time">{minutesLabel(s.watch_minutes)}</td>

@@ -106,24 +106,47 @@
 .q-app-shell:not(.q-student) .pm-panel-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
 .q-app-shell:not(.q-student) .pm-panel-tools.pm-filterbar{
   display:flex;flex-wrap:wrap;align-items:center;
-  background:var(--sb-teal);border:0;border-radius:var(--radius-card);padding:16px;gap:12px 16px;color:#fff;
+  background:var(--sb-teal);border:0;border-radius:var(--radius-card);padding:12px 16px;gap:8px 12px;color:#fff;
 }
-@media (min-width:1024px){.q-app-shell:not(.q-student) .pm-panel-tools.pm-filterbar{padding:20px;gap:12px 16px}}
+@media (min-width:1024px){.q-app-shell:not(.q-student) .pm-panel-tools.pm-filterbar{padding:12px 16px;gap:8px 12px}}
 /* Even control rhythm inside teal filter bars (Students / Staff / Users / …) */
 .q-app-shell:not(.q-student) .pm-filterbar > .search{
-  flex:1 1 220px;min-width:200px;max-width:none;
+  flex:1 1 200px;min-width:160px;max-width:none;
 }
 .q-app-shell:not(.q-student) .pm-filterbar > .quirri-dd{
-  flex:0 1 168px;min-width:168px;width:auto;
+  flex:0 1 160px;min-width:140px;width:auto;
 }
+/* D-16: keep status segs on the same wrap row when space allows (not a forced full-width second band) */
 .q-app-shell:not(.q-student) .pm-filterbar > .sp-tabs,
 .q-app-shell:not(.q-student) .pm-filterbar > .un-seg,
 .q-app-shell:not(.q-student) .pm-filterbar > .seg{
-  flex:1 1 100%;min-width:0;
+  flex:0 1 auto;min-width:0;max-width:100%;
+}
+@media (max-width:640px){
+  .q-app-shell:not(.q-student) .pm-filterbar > .sp-tabs,
+  .q-app-shell:not(.q-student) .pm-filterbar > .un-seg,
+  .q-app-shell:not(.q-student) .pm-filterbar > .seg{
+    flex:1 1 100%;
+  }
 }
 .q-app-shell:not(.q-student) .pm-filterbar > .sd-btn{
   flex:none;min-height:44px;
 }
+/* D-44: All… tabs + Clear stay one wrap unit (Clear not under All on the next row) */
+.q-app-shell:not(.q-student) .pm-filterbar > .pm-seg-row,
+.q-app-shell:not(.q-student) .pm-panel-tools > .pm-seg-row{
+  display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:nowrap;
+}
+.q-app-shell:not(.q-student) .pm-seg-row{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+/* The tabs give way (they scroll sideways when very narrow); Clear always keeps its place right after the last tab. */
+.app.q-app-shell:not(.q-student) .pm-filterbar .pm-seg-row > :is(.sp-tabs,.un-seg){
+  flex:0 1 auto;width:auto;min-width:0;max-width:none;overflow-x:auto;
+}
+@media (max-width:640px){
+  .app.q-app-shell:not(.q-student) .pm-filterbar > .pm-seg-row{flex:1 1 100%}
+  .app.q-app-shell:not(.q-student) .pm-filterbar .pm-seg-row .sp-tab{flex:0 0 auto;padding:0 8px}
+}
+.q-app-shell:not(.q-student) .pm-seg-row > .sd-btn{flex:none;min-height:44px}
 @media (max-width:768px){
   .q-app-shell:not(.q-student) .pm-filterbar > .search,
   .q-app-shell:not(.q-student) .pm-filterbar > .quirri-dd{
@@ -139,6 +162,12 @@
 }
 .q-app-shell:not(.q-student) .nf-field--search{flex:1 1 260px;min-width:200px}
 .q-app-shell:not(.q-student) .nf-field--status{flex:1 1 100%;min-width:0}
+/* D-44: four captioned fields and Clear share one row from 1100px. */
+@media (min-width:1100px){
+  .q-app-shell:not(.q-student) .pm-filterbar > .nf-field:not(.nf-field--clear,.nf-field--status){flex:1 0 auto;min-width:120px;max-width:100%}
+  .app.q-app-shell:not(.q-student) .pm-filterbar > .nf-field.nf-field--search{flex:1 1 224px;min-width:224px}
+  .app.q-app-shell:not(.q-student) .pm-filterbar:has(> .nf-field){gap:8px}
+}
 .q-app-shell:not(.q-student) .nf-field--clear{flex:0 0 auto;min-width:0}
 .q-app-shell:not(.q-student) .nf-field-l{font-size:12px;line-height:18px;font-weight:500;color:#fff}
 .q-app-shell:not(.q-student) .nf-field :is(.search,.quirri-dd,.sp-tabs){width:100%;flex:none;min-width:0;max-width:none}
@@ -449,6 +478,62 @@ body > :is(.overlay,.un-drawer-wrap) .un-btn-danger{background:var(--sb-danger,#
   display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;
 }
 
+/* ---------- D-15: every list fits its card, every column stays reachable ----------
+   The table answers to the width of its own card (not the window): below 760px it turns into row
+   cards, between 760 and 1120px the cells are tighter and their text wraps. No column is hidden and
+   no text is cut; the wrap keeps overflow-x:auto so anything still wider can always be scrolled to. */
+.app.q-app-shell .sp-table-wrap{min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;container-type:inline-size}
+.app.q-app-shell .sp-table{width:100%}
+.app.q-app-shell .sp-table :is(.pm-person,.un-name-btn){min-width:0;max-width:100%}
+.app.q-app-shell .sp-table :is(.pm-person,.un-name-btn) > :not(.pm-av,.un-mono,.ad-file-ic){min-width:0}
+.app.q-app-shell .sp-table :is(.pm-person,.un-name-btn) :is(b,small),
+.app.q-app-shell .sp-table .sa-inst :is(span,small){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.app.q-app-shell .sp-table td:has(:is(.pm-person,.un-name-btn)){min-width:200px}
+.app.q-app-shell .sp-table .sa-inst{max-width:32ch}
+.app.q-app-shell .sp-table :is(th,td){white-space:normal}
+/* Audit trail: one unbroken address or id must not push the table past its card */
+.app.q-app-shell .sp-table td:is([data-label="Who"],[data-label="What"],[data-label="About"]){min-width:120px;overflow-wrap:anywhere}
+.app.q-app-shell .sa-page .sp-table td[data-label="Who"]{min-width:200px}
+.app.q-app-shell .sa-page .sp-table td[data-label="College"]{min-width:96px;overflow-wrap:anywhere}
+.app.q-app-shell .sp-table .sa-row-code{overflow-wrap:anywhere}
+.app.q-app-shell .sp-table :is(.sp-pill,.sd-btn){white-space:nowrap}
+@container (max-width:1120px){
+  .app.q-app-shell .sp-table :is(th,td){padding-left:8px;padding-right:8px}
+  .app.q-app-shell .sp-table :is(th,td):first-child{padding-left:16px}
+  .app.q-app-shell .sp-table :is(th,td):last-child{padding-right:16px}
+  .app.q-app-shell .sp-table td:has(:is(.pm-person,.un-name-btn)){min-width:170px}
+  .app.q-app-shell .sa-users-table.sp-table td:first-child{min-width:250px} /* room for an ordinary e-mail on one line */
+  .app.q-app-shell .sp-table :is(.pm-person,.un-name-btn){gap:8px}
+  .app.q-app-shell .sa-users-table td:first-child{width:34%}
+  .app.q-app-shell .rp-table td{overflow-wrap:anywhere}
+  .app.q-app-shell .rp-table td:first-child{min-width:130px}
+  .app.q-app-shell .sp-table :is(.co-seat,.sa-progress){min-width:0}
+  .app.q-app-shell .sp-table td:last-child :is(.ad-actions,.un-actions,.fa-actions){gap:4px}
+}
+@container (max-width:900px){
+  .app.q-app-shell .rp-table :is(th,td):not(:first-child,:last-child){padding-left:4px;padding-right:4px}
+  .app.q-app-shell .rp-table :is(th,td):last-child{padding-left:4px;padding-right:12px}
+  .app.q-app-shell .rp-table td:first-child{min-width:90px}
+  .app.q-app-shell .ad-page .sp-table .pm-person .pm-av{display:none} /* initials give their 44px to the e-mail */
+  .app.q-app-shell .sp-table td:last-child :is(.ad-actions,.un-actions,.fa-actions):has(> :nth-child(3)){flex-wrap:wrap;min-width:76px}
+}
+@container (max-width:760px){
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack){min-width:0}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) thead{display:none}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack),
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) :is(tbody,tr,td){display:block;width:100%;height:auto;max-width:none;min-width:0}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) tr{padding:16px;border-bottom:1px solid var(--sb-hairline)}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) tr:last-child{border-bottom:0}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td{padding:4px 0 !important;border:0 !important;text-align:left}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td:is(:first-child,[data-label]){min-width:0 !important}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td:first-child{padding-bottom:8px !important}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td[data-label]{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;text-align:right}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td[data-label]::before{content:attr(data-label);flex:none;font-size:12px;line-height:22px;color:var(--muted-2);text-align:left}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td[data-label] > *{min-width:0;overflow-wrap:anywhere}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td[data-label] .sa-inst{align-items:flex-end}
+  .app.q-app-shell .sp-table:is(.sa-stack,.ad-stack) td:last-child :is(.un-actions,.ad-actions,.fa-actions){justify-content:flex-start;flex-wrap:wrap;padding-top:8px}
+}
+
 /* ---------- Pager under a list: clear of the rows ---------- */
 .app.q-app-shell .un-pager{padding:16px var(--qs-card-pad)}
 
@@ -485,27 +570,64 @@ body > :is(.overlay,.un-drawer-wrap) .un-btn-danger{background:var(--sb-danger,#
 .app.q-app-shell .pm-head-copy p{font-size:14px;line-height:22px;color:var(--qs-muted)}
 
 /* ---------- Empty / loading / error: inside the card, centred, 32 padding ---------- */
-.app.q-app-shell :is(.sp-panel,.card,.sp-card) .sd-state:not(.sd-state--err){justify-content:center;align-items:center;padding:32px;text-align:center;font-size:14px;line-height:22px}
+/* D-32: centred empty state = icon centred above the title block (align-self beats the top-left base rule) */
+.app.q-app-shell :is(.sp-panel,.card,.sp-card) .sd-state:not(.sd-state--err){
+  flex-direction:column;justify-content:center;align-items:center;padding:32px;text-align:center;font-size:14px;line-height:22px;gap:12px;
+}
+.app.q-app-shell :is(.sp-panel,.card,.sp-card) .sd-state:not(.sd-state--err) > .sd-i{margin:0;align-self:center}
 .app.q-app-shell :is(.sp-panel,.card,.sp-card) .sd-state:not(.sd-state--err) .sd-state-body{align-items:center}
 .app.q-app-shell .dv-empty{padding:32px 0;text-align:center;font-size:14px;line-height:22px;color:var(--qs-muted)}
 
-/* ---------- Sidebar: 44px items 4 apart, labels 20 above / 8 below, no visible track ---------- */
+/* ---------- Sidebar: 44px items 4 apart, labels 20 above / 8 below ---------- */
 .app.q-app-shell .sidebar .nav a{min-height:44px;margin:0 0 4px}
 .app.q-app-shell .sidebar .nav-label{padding:20px 20px 8px}
 .app.q-app-shell .sidebar .nav-label:first-child{padding-top:4px}
 .app.q-app-shell .sidebar .nav{
-  scrollbar-width:thin;scrollbar-color:transparent transparent;scrollbar-gutter:auto;
+  scrollbar-width:thin;scrollbar-color:var(--neutral-300) transparent;scrollbar-gutter:stable;
   background:#fff; /* plain white: the scroll-shadow gradients painted a grey strip down the edge */
+  min-height:0; /* D-17: flex child must shrink so the list can scroll */
 }
-.app.q-app-shell .sidebar .nav:hover{scrollbar-color:var(--neutral-300) transparent}
 .app.q-app-shell .sidebar .nav::-webkit-scrollbar{width:6px;background:transparent}
 .app.q-app-shell .sidebar .nav::-webkit-scrollbar-track{background:transparent}
-.app.q-app-shell .sidebar .nav::-webkit-scrollbar-thumb{background:transparent;border:0;border-radius:3px}
-.app.q-app-shell .sidebar .nav:hover::-webkit-scrollbar-thumb{background:var(--neutral-300)}
-@media (max-height:940px){
-  .app.q-app-shell .sidebar .nav a{min-height:44px;padding-top:10px;padding-bottom:10px;margin-bottom:4px}
-  .app.q-app-shell .sidebar .nav-label{padding:16px 20px 8px}
+.app.q-app-shell .sidebar .nav::-webkit-scrollbar-thumb{background:var(--neutral-300);border:0;border-radius:3px}
+.app.q-app-shell .sidebar .side-foot{
+  flex:none;margin-top:auto;background:#fff;z-index:1; /* foot stays below a scrolling nav, never overlays it */
 }
+@media (max-height:940px){
+  .app.q-app-shell .sidebar .brand{padding-top:12px;padding-bottom:8px}
+  .app.q-app-shell .sidebar .tenant-box{margin-top:8px;margin-bottom:0;padding:6px 10px}
+  .app.q-app-shell .sidebar .nav a{min-height:40px;padding-top:8px;padding-bottom:8px;margin-bottom:2px}
+  .app.q-app-shell .sidebar .nav-label{padding:10px 16px 4px}
+  .app.q-app-shell .sidebar .side-foot{padding:10px 0 12px}
+  .app.q-app-shell .sidebar .who{padding:8px}
+}
+/* D-17: desktop laptops - tighten the whole column so every link of the longest menu (12) shows without
+   scrolling down to 630px. The phone/tablet drawer keeps its 40px rows and scrolls. */
+@media (min-width:1024px) and (max-height:800px){
+  .app.q-app-shell .sidebar .nav{padding-top:8px;padding-bottom:8px}
+  .app.q-app-shell .sidebar .nav a{min-height:34px;padding-top:6px;padding-bottom:6px;margin-bottom:2px}
+  .app.q-app-shell .sidebar.is-collapsed .nav a{height:34px}
+}
+@media (min-width:1024px) and (max-height:700px){
+  .app.q-app-shell .sidebar .brand{padding-top:8px;padding-bottom:4px}
+  .app.q-app-shell .sidebar .tenant-box{margin-top:4px;padding:4px 10px}
+  .app.q-app-shell .sidebar .tenant-box .nm{line-height:20px}
+  .app.q-app-shell .sidebar .tenant-box .sc{line-height:16px}
+  .app.q-app-shell .sidebar .nav{padding-top:4px;padding-bottom:4px}
+  .app.q-app-shell .sidebar .nav a{min-height:32px;padding-top:4px;padding-bottom:4px;margin-bottom:0;font-size:14px}
+  .app.q-app-shell .sidebar.is-collapsed .nav a{height:32px}
+  .app.q-app-shell .sidebar .nav-label{padding:6px 16px 2px}
+  .app.q-app-shell .sidebar .side-foot{padding:4px 0 6px}
+  .app.q-app-shell .sidebar .who{padding:4px 8px}
+  .app.q-app-shell .sidebar .who .av{width:32px;height:32px;font-size:13px}
+}
+/* Scroll cue (NavMore): a "More" strip above the profile row while links sit below the fold. */
+.app.q-app-shell .sidebar .nav-more{
+  flex:none;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:28px;margin:0;padding:0;
+  border:0;background:#fff;color:var(--teal-500);font:inherit;font-size:12px;line-height:18px;font-weight:500;cursor:pointer;
+}
+.app.q-app-shell .sidebar .nav-more svg{width:14px;height:14px;transform:rotate(90deg)}
+.app.q-app-shell .sidebar.is-collapsed .nav-more span{display:none}
 .app.q-app-shell .sidebar.is-collapsed .nav-label{padding:0}
 .app.q-app-shell .sidebar.is-collapsed .nav a{margin:0}
 
@@ -617,10 +739,16 @@ body > .un-drawer-wrap .un-drawer-hero .un-mono--lg{
 .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .sp-panel-b{
   justify-content:flex-start;
 }
+/* D-42: the legend goes under the ring when the card cannot give it 190px (a whole label + its count) */
 .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .mdc--compact .mdc-body{
-  grid-template-columns:auto minmax(0,1fr);
+  display:flex;flex-wrap:wrap;
   align-items:center;
+  justify-content:center;
   gap:16px;
+}
+.app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .mdc--compact:not(.mdc--empty) .mdc-legend{flex:1 1 190px;width:auto}
+@media (max-width:640px){
+  .app.q-app-shell .topbar.has-crumbs{position:static} /* D-16: crumbs + title + actions took a third of a phone screen */
 }
 
 /* Attention rows: teal number · 14/22 label · chevron. Health-only rows use a teal mark. */
@@ -644,6 +772,9 @@ body > .un-drawer-wrap .un-drawer-hero .un-mono--lg{
 .app.q-app-shell .q-attn-mark{
   flex:none;width:32px;height:8px;position:relative;
 }
+/* the row rule ".q-attn span" (label grows) is stronger than the single class above */
+.app.q-app-shell .q-attn a > .q-attn-mark{flex:none}
+.app.q-app-shell .sa-dash .sa-live{margin:0 0 16px}
 .app.q-app-shell .q-attn-mark::before{
   content:"";position:absolute;right:8px;top:0;width:8px;height:8px;
   border-radius:50%;background:var(--sb-teal);
@@ -662,8 +793,10 @@ body > .un-drawer-wrap .un-drawer-hero .un-mono--lg{
 }
 .app.q-app-shell .ad-dash .ad-queue li{padding:12px 0;min-height:56px}
 .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .ad-empty{
-  flex:1 1 auto;padding:8px 0;align-items:center;
+  flex:1 1 auto;padding:8px 0;align-items:flex-start; /* D-32: the icon stays level with the title */
 }
+/* D-36: directly in a card (no padded body) the badge lines up with the card title instead of hugging the edge */
+.app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .sp-panel > .ad-empty{padding:8px var(--qs-card-pad,24px)}
 .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .ad-empty b{font-size:14px;line-height:22px}
 
 @media (max-width:960px){
@@ -674,11 +807,119 @@ body > .un-drawer-wrap .un-drawer-hero .un-mono--lg{
     grid-template-columns:minmax(0,1fr);
   }
   .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) > .q-hero-split > .banner{grid-column:auto}
-  .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .mdc--compact .mdc-body{
-    grid-template-columns:auto minmax(0,1fr);
-  }
 }
 @media (max-width:760px){
   .app.q-app-shell :is(.sa-dash,.ad-dash,.fa-dash) .sd-kpi{min-height:0}
   .app.q-app-shell .fa-page :is(.fa-queue a,.fa-risk a,.fa-risk button){padding:12px 16px}
 }
+
+/* ---------- D-42: a closed filter shows its whole value; the bar wraps instead of cutting it ---------- */
+@media (min-width:769px){
+  .app.q-app-shell:not(.q-student) .content .pm-filterbar > .quirri-dd,
+  .app.q-app-shell:not(.q-student) .content .pm-filterbar > :is(.sa-filter-select,.fa-filter-select,.co-uni-filter){
+    flex:1 0 auto;width:max-content;min-width:140px;max-width:100%;
+  }
+  .app.q-app-shell:not(.q-student) .content .pm-filterbar > :is(.sa-filter-select,.fa-filter-select,.co-uni-filter) .quirri-dd{width:100%;max-width:none;min-width:0}
+  .app.q-app-shell:not(.q-student) .content .pm-filterbar > .search{flex:2 1 340px} /* the longest placeholder, whole */
+  .app.q-app-shell:not(.q-student) .an-filters .quirri-dd{width:max-content;min-width:160px;max-width:100%}
+}
+/* D-44: narrow chapter column (MCQ review): Clear sits beside the last control, never on a line of its own */
+.app.q-app-shell:not(.q-student) .content :is(.fa-split,.mq-split,.mq-chapters) .pm-filterbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.app.q-app-shell:not(.q-student) .content :is(.fa-split,.mq-split,.mq-chapters) .pm-filterbar > *{grid-column:1 / -1;width:100%;min-width:0;max-width:none}
+.app.q-app-shell:not(.q-student) .content :is(.fa-split,.mq-split,.mq-chapters) .pm-filterbar > :has(+ .sd-btn){grid-column:1}
+.app.q-app-shell:not(.q-student) .content :is(.fa-split,.mq-split,.mq-chapters) .pm-filterbar > .sd-btn{grid-column:2;width:auto;align-self:center}
+/* Students who need attention (College Admin): reasons go under the name, so nothing can overlap it */
+.app.q-app-shell .ad-dash .ad-attn-risk li{flex-wrap:wrap}
+.app.q-app-shell .ad-dash .ad-attn-risk li > div{flex:1 1 120px}
+.app.q-app-shell .ad-dash .ad-attn-risk .ad-reasons{display:flex;flex:1 1 100%;min-width:0;box-sizing:border-box;flex-wrap:wrap;max-width:none;justify-content:flex-start;gap:4px 16px;padding-left:44px}
+.app.q-app-shell .ad-dash .ad-attn-risk .ad-reasons .sp-pill{white-space:normal;flex:0 1 auto;min-width:0;max-width:100%;height:auto;text-align:left}
+
+/* ---------- Client bugs D-61 … D-71 (Dec 2026, bugs73) ---------- */
+/* D-69: secondary buttons (Cancel, Keep, Edit …) answer the pointer and the keyboard. The reset at the top of
+   this file paints them white with a grey line and had no :hover, so it hid the base hover everywhere. */
+.q-app-shell:not(.q-student) :is(.btn-ghost,.btn-secondary,.sd-btn--ghost,.sd-btn--light,.sd-btn--outline):hover:not(:disabled){
+  background:var(--sb-wash);border-color:var(--sb-teal);color:var(--sb-teal);
+}
+.q-app-shell:not(.q-student) :is(.btn,.sd-btn):focus-visible{outline:2px solid var(--sb-teal);outline-offset:2px}
+/* … except on the teal filter bar, where they are white text on teal */
+.q-app-shell:not(.q-student) .pm-filterbar :is(.btn-ghost,.btn-secondary,.sd-btn--ghost,.sd-btn--light,.sd-btn--outline,.btn-link,.link-btn):hover:not(:disabled){
+  background:rgba(255,255,255,.16);border-color:transparent;color:#fff;
+}
+.q-app-shell:not(.q-student) .pm-filterbar :is(.btn,.sd-btn):focus-visible{outline-color:#fff}
+/* D-70: destructive buttons read as destructive and answer the pointer */
+.q-app-shell:not(.q-student) .sd-btn--danger.sd-btn--sm{background:#fff;color:var(--sb-danger);border:1px solid var(--error-line)}
+.q-app-shell:not(.q-student) .sd-btn--danger.sd-btn--sm .sd-i{color:var(--sb-danger)}
+.q-app-shell:not(.q-student) .sd-btn--danger:hover:not(:disabled){background:var(--error-soft);border-color:var(--sb-danger);color:var(--sb-danger)}
+.sa-shell :is(.un-btn-danger,.sd-btn--danger:not(.sd-btn--sm)):hover:not(:disabled){background:var(--sb-danger);color:#fff;filter:brightness(.9)}
+/* D-70: MCQ review — the chapter filters are a light card (design-system "toolbar.is-light"), not a dark teal block,
+   and the chapter list takes about a third of the width so the questions get the rest. */
+.app.q-app-shell:not(.q-student) .mq-page .mq-split{grid-template-columns:minmax(288px,32%) minmax(0,1fr)}
+@media (max-width:1023px){.app.q-app-shell:not(.q-student) .mq-page .mq-split{grid-template-columns:minmax(0,1fr)}}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar{background:var(--panel,#fff);color:var(--sb-ink);box-shadow:var(--shadow-card);padding:16px}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.search,.un-search,.sd-search) input{background:var(--sb-wash);border:1px solid transparent}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.search,.un-search,.sd-search) input:focus{background:#fff;border-color:var(--sb-teal)}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.search,.un-search,.sd-search) svg{stroke:var(--sb-teal)}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.quirri-dd__trigger,select){border:1px solid var(--sb-hairline)}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.sd-btn--ghost,.btn-ghost){background:#fff;color:var(--sb-teal);border:1px solid var(--sb-hairline)}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.sd-btn--ghost,.btn-ghost):hover:not(:disabled){background:var(--sb-wash);border-color:var(--sb-teal)}
+.app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :focus-visible{outline-color:var(--sb-teal)}
+
+/* D-62: on phones the last control before Clear shares its row with Clear (Clear is never a row of its own) */
+@media (max-width:768px){
+  .q-app-shell:not(.q-student) .pm-filterbar > :is(.search,.quirri-dd,.sa-filter-select,.fa-filter-select):has(+ .sd-btn:last-child){flex:1 1 0%;min-width:0}
+  .q-app-shell:not(.q-student) .pm-filterbar > .nf-field:has(+ .nf-field--clear){flex:1 1 0%;min-width:0}
+  .q-app-shell:not(.q-student) .pm-filterbar > .nf-field--clear{flex:0 0 auto}
+}
+
+/* D-61 / D-71: "Students who need attention" rows. Each reason's dot sits on the reason's FIRST line, also when the
+   text wraps (it was centred on the whole wrapped block); long department names wrap whole words under the name. */
+.q-app-shell .fa-page .fa-reason{align-items:flex-start}
+.q-app-shell .fa-page .fa-reason::before{margin-top:5px}
+.an-reason{align-items:flex-start;line-height:18px}
+.an-reason .un-dot{margin-top:6px}
+.q-app-shell:not(.q-student) .ad-dash .ad-attn-risk .ad-reasons .sp-pill{align-items:flex-start}
+.q-app-shell:not(.q-student) .ad-dash .ad-attn-risk .ad-reasons .sp-pill::before{margin-top:6px}
+.app.q-app-shell :is(.ad-attn-risk,.fa-risk,.ad-risk) :is(b,small,.fa-reason,.sp-pill){overflow-wrap:break-word;word-break:normal}
+
+/* D-66: the empty-state tick badge of the dashboard cards is a Teal 50 circle with a Teal 500 icon (6.9:1),
+   the same in every portal; it starts on the card title's left edge (no extra inset). */
+.q-app-shell:not(.q-student) .ad-empty-ic{border-radius:50%;background:var(--teal-50);color:var(--teal-500)}
+
+/* D-63: department (and college) rows: the student count is one line ("4 students") in its own right-aligned slot,
+   with clear air before the status badge; tables give the number column room before Status. */
+.q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li{gap:16px}
+.q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) .un-college-count{flex-direction:row;align-items:baseline;justify-content:flex-end;gap:4px;min-width:96px;white-space:nowrap}
+.q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li > .sp-pill{flex:none;min-width:72px;justify-content:flex-start}
+/* phones: code / initials on the left, the name on top, "4 students · Active" on the line under the name */
+@media (max-width:560px){
+  .q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:16px;row-gap:4px;align-items:center}
+  .q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li > :first-child{grid-row:1 / span 2;align-self:start}
+  .q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li > .sp-row-main{grid-column:2 / 4;grid-row:1}
+  .q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) .un-college-count{grid-column:2;grid-row:2;min-width:0;justify-content:flex-start}
+  .q-app-shell:not(.q-student) :is(.co-depts,.un-college-list) li > .sp-pill{grid-column:3;grid-row:2;justify-self:start;min-width:0}
+}
+@media (min-width:761px){
+  .q-app-shell:not(.q-student) .sp-table:has(td.num + td[data-label="Status"]) :is(th.num + th,td.num + td[data-label="Status"]){padding-left:40px}
+  .q-app-shell:not(.q-student) .sp-table:has(td.num + td[data-label="Status"]) :is(th.num,td.num){white-space:nowrap}
+}
+
+/* R-D-63: college drawer administrators: name, e-mail and phone in one column, status and Resend on their own line.
+   E-mails wrap after @ or . (BreakText), never letter by letter. */
+.q-app-shell:not(.q-student) .co-people li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:8px;align-items:start}
+.q-app-shell:not(.q-student) .co-people li > .co-avatar{grid-row:1 / span 3}
+.q-app-shell:not(.q-student) .co-people li > :not(.co-avatar){grid-column:2;justify-self:start;min-width:0;max-width:100%}
+.q-app-shell:not(.q-student) .co-people .sp-row-main b{overflow-wrap:break-word;word-break:normal}
+.q-app-shell:not(.q-student) .co-people .sp-row-meta{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.q-app-shell:not(.q-student) .co-people .sp-row-meta > span{max-width:100%;overflow-wrap:break-word;word-break:normal;white-space:normal}
+.q-app-shell:not(.q-student) .co-people .co-phone{white-space:nowrap}
+/* R-D-63: a status on a teal drawer header is a white pill with Teal 500 text (7:1); the dot keeps the status colour */
+:is(.app.q-app-shell,body > .un-drawer-wrap) .un-drawer .un-drawer-hero .sp-pill:not(.sp-pill--glass):not(.sa-self-pill){
+  background:#fff;color:var(--teal-500);border:0;padding:0 10px;height:24px;border-radius:var(--radius-control);gap:6px;
+}
+:is(.app.q-app-shell,body > .un-drawer-wrap) .un-drawer .un-drawer-hero .sp-pill--good .un-dot{background:var(--color-success)}
+:is(.app.q-app-shell,body > .un-drawer-wrap) .un-drawer .un-drawer-hero .sp-pill--low .un-dot{background:var(--sb-orange)}
+:is(.app.q-app-shell,body > .un-drawer-wrap) .un-drawer .un-drawer-hero .sp-pill--off .un-dot{background:var(--neutral-400)}
+
+/* D-64: a drawer's teal header never shrinks; it keeps the name in view while the body scrolls. Footers wrap. */
+.un-drawer > .un-drawer-hero{flex:none}
+.un-drawer-foot{flex-wrap:wrap}

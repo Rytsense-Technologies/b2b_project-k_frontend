@@ -40,6 +40,27 @@ function list(value) {
   return [];
 }
 
+/**
+ * D-11 (merged API): holes in the per-minute uptime record over 30 days. `uptime_gaps` lists at most the 50
+ * newest; `uptime_missing_minutes_30d` is minutes per kind. Information only - never part of the percentage.
+ * "3 gaps, 42 minutes missing" (null when there are none, or the API does not report them).
+ */
+export function uptimeGapsLine(statusData) {
+  const gaps = Array.isArray(statusData?.uptime_gaps) ? statusData.uptime_gaps : null;
+  const byKind = statusData?.uptime_missing_minutes_30d;
+  if (!gaps && !byKind) return null;
+  const minutes = byKind && typeof byKind === 'object'
+    ? Object.values(byKind).reduce((sum, v) => sum + (Number(v) || 0), 0)
+    : (gaps || []).reduce((sum, g) => sum + (Number(g?.minutes) || 0), 0);
+  const count = gaps ? gaps.length : 0;
+  if (!count && !minutes) return null;
+  const parts = [];
+  if (count) parts.push(`${count >= 50 ? '50+' : formatCount(count)} ${count === 1 ? 'gap' : 'gaps'}`);
+  const m = Math.round(minutes);
+  parts.push(`${formatCount(m)} ${m === 1 ? 'minute' : 'minutes'} missing`);
+  return parts.join(', ');
+}
+
 /** Uptime %, server errors in 24h and failed video jobs in 24h; tolerant of older / newer API shapes. */
 export function readHealthSignals(statusData) {
   const metrics = list(statusData?.metrics);
@@ -116,8 +137,22 @@ export function overallHealth(statusData) {
   const reason = items.length
     ? items.map((i) => i.title).join(' · ')
     : null;
+  // When the only signal is low uptime (services still Operational), say so — do not
+  // imply the platform is down while every service tile reads Operational (D-11).
+  const onlyUptime = items.length === 1 && items[0]?.id === 'uptime';
+  // "Has a problem" is said only while a service is down now: a low 30-day figure beside a degraded service is not that.
+  const serviceDown = services.some((svc) => serviceTone(svc.status) === 'red');
   let title = 'All services operational';
-  if (level === 'red') title = 'Platform has a problem';
-  else if (level === 'amber') title = 'Some services need attention';
-  return { level, title, reason, items, signals };
+  if (level === 'red') {
+    title = onlyUptime ? 'Uptime is low' : serviceDown ? 'Platform has a problem' : 'Some services need attention';
+  } else if (level === 'amber') {
+    title = onlyUptime ? 'Uptime needs attention' : 'Some services need attention';
+  }
+  return {
+    level,
+    title,
+    reason: onlyUptime ? `${reason}. Every service is up now; minutes without a check count as down.` : reason,
+    items,
+    signals,
+  };
 }

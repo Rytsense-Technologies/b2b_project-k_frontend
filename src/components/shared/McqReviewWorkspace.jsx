@@ -270,6 +270,15 @@ function McqReview({ notice = null, chips: chipsProp = null, colorFor = null }) 
           options={[{ value: '', label: 'All subjects' }, ...subjects]}
         />
       ) : null}
+      {filtering ? (
+        <button
+          type="button"
+          className="sd-btn sd-btn--ghost sd-btn--sm"
+          onClick={() => { setSearch(''); setUrl({ q: '', subject: '', dept: '' }); }}
+        >
+          Clear
+        </button>
+      ) : null}
     </>
   );
 
@@ -313,7 +322,7 @@ function McqReview({ notice = null, chips: chipsProp = null, colorFor = null }) 
         <Panel
           className="fa-chapters mq-chapters"
           title="Chapters"
-          sub={loading && !jobs.length ? 'Loading…' : `${countLabel(shown.length)} ${shown.length === 1 ? 'chapter' : 'chapters'}${filtering ? ' match' : ''}`}
+          sub={loading && !jobs.length ? 'Loading…' : `${countLabel(shown.length)} ${shown.length === 1 ? 'chapter' : 'chapters'}${filtering ? (shown.length === 1 ? ' matches' : ' match') : ''}`}
           toolbar={toolbar}
           bodyClassName=""
         >

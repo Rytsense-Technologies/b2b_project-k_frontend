@@ -205,7 +205,8 @@
 .mdc-legend{display:grid;gap:10px;margin:0;padding:0;list-style:none;min-width:0;width:100%}
 .mdc-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border:1px solid var(--line,#e3e7ee);border-radius:var(--radius-card,8px);background:#fff;min-width:0;width:100%}
 .mdc-dot{width:10px;height:10px;border-radius:50%;background:var(--mdc-c);flex:none}
-.mdc-label{min-width:0;font-size:14px;line-height:20px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* D-42 / D-43: full stage + score-band labels (no Publi… / 60-… ellipsis) */
+.mdc-label{min-width:0;font-size:14px;line-height:20px;color:var(--ink);overflow:visible;white-space:normal;overflow-wrap:anywhere}
 .mdc-label a{color:inherit;text-decoration:none}
 .mdc-label a:hover{color:var(--teal-500);text-decoration:underline}
 .mdc-count{font-size:15px;line-height:20px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:32px}
@@ -218,7 +219,7 @@
 .mdc-metrics{display:flex;flex-direction:column;gap:10px}
 .mdc-metrics li{grid-template-columns:10px minmax(0,1fr) auto}
 .mdc-metrics .mdc-label{display:grid;gap:2px}
-.mdc-metrics .mdc-label-t,.mdc-metrics .mdc-label small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdc-metrics .mdc-label-t,.mdc-metrics .mdc-label small{overflow:visible;white-space:normal;overflow-wrap:anywhere}
 .mdc-metrics .mdc-label small{font-size:13px;line-height:18px;color:var(--qs-muted,var(--muted))}
 .mdc-metrics .mdc-pill{min-width:60px}
 
@@ -239,6 +240,7 @@
 /* Compact widget (dashboards): small ring beside a plain legend, "count (pct%)" */
 .mdc--compact{gap:12px}
 .mdc--compact .mdc-body{gap:24px}
+.mdc--compact .mdc-label{overflow-wrap:break-word} /* D-42: wrap between words, "Publis-hed" only as a last resort */
 .mdc--compact .mdc-ring-t b{font-size:22px;line-height:26px;font-weight:500} /* XB-006: 700 only at 28px+ */
 .mdc--compact .mdc-ring-t small{font-size:12px;line-height:16px}
 .mdc--compact .mdc-legend{gap:6px;max-width:none;width:100%}

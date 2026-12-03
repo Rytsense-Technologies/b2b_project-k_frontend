@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isSessionChanged, reconcileSession, sessionHeaders } from '@/lib/auth/sessionSync';
 import { getApiBaseUrl, getApiOrigin } from '@/lib/apiConfig';
 
 /**
@@ -35,7 +36,7 @@ export const JOB_STATUS = Object.freeze({
 });
 
 /** Mirrors app/edu_video/routes.py SUPPORTED_EXTENSIONS */
-export const SUPPORTED_EXTENSIONS = Object.freeze(['.pdf', '.docx', '.doc', '.pptx', '.txt']);
+export const SUPPORTED_EXTENSIONS = Object.freeze(['.pdf', '.docx', '.pptx', '.txt']);
 
 /**
  * Multi-document upload limits — mirror app/edu_video/routes.py
@@ -46,7 +47,23 @@ export const UPLOAD_LIMITS = Object.freeze({
   maxFiles: 10,
   maxFileBytes: 50 * 1024 * 1024,
   maxTotalBytes: 50 * 1024 * 1024,
+  /** app/utils/document_safety.py MAX_UPLOAD_PDF_PAGES (AI team, D-75): per PDF, and for all documents of a chapter together.
+   *  A video is at most 30 minutes, so a longer document never reached it. */
+  maxPages: 100,
 });
+
+const GENERIC_TOO_LARGE = 'The upload is too large. Keep all documents together under 50 MB.';
+
+/**
+ * Text for a 413 on POST /edu_video/upload (D-75). The API answers 413 for three different reasons: a file over
+ * 50 MB, all files over 50 MB, or a PDF (or the combined chapter) over 100 pages. Its own sentence names the file and
+ * the limit, so show it; only the proxy's bare "request is too large" answer gets the generic size sentence.
+ */
+export function uploadTooLargeMessage(detail) {
+  const text = typeof detail === 'string' ? detail.trim() : '';
+  if (!text || /^the request is too large/i.test(text) || text.length > 240) return GENERIC_TOO_LARGE;
+  return text;
+}
 
 /** `document_roles` values accepted by POST /edu_video/upload. */
 export const DOCUMENT_ROLE = Object.freeze({
@@ -96,21 +113,50 @@ export function computeJobProgress(job) {
 }
 
 /**
+ * Time left for a rendering chapter, from the API's own measurement (D-23). When the usual time is used up the API
+ * sends no number, only a sentence: a number that stopped moving would be worse than none.
+ */
+export function renderTimeNote(job) {
+  if (job?.status !== JOB_STATUS.RENDERING) return null;
+  const seconds = Number(job.eta_seconds);
+  if (job.eta_seconds != null && Number.isFinite(seconds) && seconds > 0) {
+    const mins = Math.max(1, Math.round(seconds / 60));
+    return `About ${mins} min left`;
+  }
+  return job.eta_hint || 'may take 10–30 min';
+}
+
+/**
  * Raw pipeline errors (multi-provider LLM dumps) are too long for table cells.
  * Return a calm one-line summary; keep `detail` for tip/aria when useful.
  */
-export function summarizeEduVideoError(error) {
-  const raw = String(error || '').trim();
+/** D-73: HOD / Faculty cannot regenerate, so a slide failure tells them who can. */
+const EDIT_SLIDES_STEP = /Open Edit slides, shorten or simplify the text of that slide, then Save & regenerate\.$/;
+
+export function summarizeEduVideoError(error, { reviewer = false } = {}) {
+  let raw = String(error || '').trim();
+  if (reviewer) raw = raw.replace(EDIT_SLIDES_STEP, 'Ask your College Admin to shorten or simplify that slide and regenerate the video.');
   if (!raw) return { summary: '', detail: '' };
   const lower = raw.toLowerCase();
-  if (lower.includes('llm providers failed') || lower.includes('payment required') || lower.includes('api key')) {
+  // Never surface vendor billing / credits to portal users (D-13).
+  if (
+    /\b402\b/.test(lower)
+    || lower.includes('payment required')
+    || /credits?(?:\s+are)?\s+exhausted/.test(lower)
+    || lower.includes('add credits')
+    || lower.includes('billing')
+    || lower.includes('api key')
+    || lower.includes('llm providers failed')
+    || /sarvam|openai|api_key|groq|gemini|anthropic|deepgram/.test(lower)
+  ) {
     return {
-      summary: 'Generation failed — AI providers are unavailable. Try uploading again later.',
-      detail: raw,
+      summary: 'Generation failed. Try Regenerate.',
+      detail: '',
     };
   }
-  if (raw.length <= 140) return { summary: raw, detail: '' };
-  return { summary: `${raw.slice(0, 137).trim()}…`, detail: raw };
+  // One plain sentence (up to about three lines) is shown whole; only longer texts are cut with a way to read the rest.
+  if (raw.length <= 240) return { summary: raw, detail: '' };
+  return { summary: `${raw.slice(0, 237).trim()}…`, detail: raw };
 }
 
 /** Dev FastAPI default — prefer same-origin Next rewrite when API_PROXY_TARGET is set. */
@@ -189,6 +235,7 @@ const eduVideoClient = axios.create({
 eduVideoClient.interceptors.request.use((config) => {
   const origin = getEduVideoOrigin();
   config.baseURL = origin || undefined;
+  Object.entries(sessionHeaders(config.url || '')).forEach(([k, v]) => { config.headers[k] = v; }); // D-33
   return config;
 });
 
@@ -197,6 +244,7 @@ eduVideoClient.interceptors.response.use(
   (res) => res,
   async (err) => {
     const orig = err.config;
+    if (isSessionChanged(err.response?.status, err.response?.data?.detail)) reconcileSession(); // D-33
     if (err.response?.status !== 401 || !orig || orig._retry) {
       return Promise.reject(err);
     }
@@ -512,6 +560,37 @@ export const eduVideoApi = {
     const origin = getEduVideoOrigin();
     const path = `/edu_video/jobs/${encodeURIComponent(jobId)}/comments`;
     return eduVideoClient.post(origin ? `${origin}${path}` : path, { note }).then((res) => res?.data);
+  },
+
+  /** GET /edu_video/jobs/{job_id}/timeline — topics and practice stops (never the answers). */
+  timeline(jobId) {
+    return eduVideoClient.get(`/edu_video/jobs/${encodeURIComponent(jobId)}/timeline`).then((res) => res?.data);
+  },
+
+  /** GET /edu_video/jobs/{job_id}/checkpoints — HOD / Faculty: the practice questions with their answers. */
+  checkpoints(jobId) {
+    return eduVideoClient.get(`/edu_video/jobs/${encodeURIComponent(jobId)}/checkpoints`).then((res) => res?.data);
+  },
+
+  /** POST (new) or PUT (with id + version) a practice question. */
+  saveCheckpoint(jobId, { id, ...body }) {
+    const base = `/edu_video/jobs/${encodeURIComponent(jobId)}/checkpoints`;
+    if (!id) {
+      const { version, ...fresh } = body;
+      return eduVideoClient.post(base, fresh).then((res) => res?.data);
+    }
+    return eduVideoClient.put(`${base}/${encodeURIComponent(id)}`, body).then((res) => res?.data);
+  },
+
+  deleteCheckpoint(jobId, id, version) {
+    return eduVideoClient.delete(`/edu_video/jobs/${encodeURIComponent(jobId)}/checkpoints/${encodeURIComponent(id)}`, { params: { version } });
+  },
+
+  /** Student: the server judges a practice answer ({ correct, correct_index, explanation }); nothing is stored. */
+  answerCheckpoint(jobId, id, choice) {
+    return eduVideoClient
+      .post(`/edu_video/jobs/${encodeURIComponent(jobId)}/checkpoints/${encodeURIComponent(id)}/answer`, { choice })
+      .then((res) => res?.data);
   },
 
   /** POST /edu_video/jobs/{job_id}/dismiss-changes — CA clears HOD queue without regenerate. */

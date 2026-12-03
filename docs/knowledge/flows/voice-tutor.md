@@ -14,7 +14,9 @@ generated:
 # Steps
 1. Student is on a chapter in My subjects. `POST /voice_qna/conversation` starts a LiveKit session for that lesson (or `?conversation_id=` to continue).
 2. Agent: Sarvam STT/TTS (`bulbul:v3` / speaker `shreya`) with Deepgram / OpenAI fallback. Run the worker on `LIVEKIT_AGENT_HTTP_PORT=8082`. A retired Sarvam model or missing key stops the **agent**; the API then 502s and the panel shows “Voice assistant is unavailable”.
-3. Student can hang up. `call_ended` with `student_goodbye` or `idle_timeout` is a normal end. `service_error` / `startup_failed` offers Retry + type-instead.
+3. Student can hang up. `call_ended` with `student_goodbye` or `idle_timeout` (or `time_limit`) is a normal end, no error shown. `service_error` / `startup_failed` offers Retry + type-instead. `service_unavailable` (speech account out of credits) says the tutor is unavailable now and offers typing, and raises the provider-credits ops alert (D-13). A tutor that leaves without a reason shows "The tutor left the session" (D-74).
+   - Start refused with 503 (no tutor worker took the call): the panel shows the API's own sentence ("... or type your question instead"); 500/502 and proxy HTML pages keep "Voice assistant is unavailable" (D-74).
+   - The tutor worker counts only its OWN load (its processes' CPU, or calls / `VOICE_AGENT_MAX_CALLS`, default 8) against `VOICE_AGENT_LOAD_THRESHOLD` (default 0.95). livekit's default (whole-server CPU, 0.7) refused every call while a video was rendering on the same server (D-74).
 4. **Type-instead** `POST /voice_qna/chat` `{text}` (1–500 chars) when the mic is blocked, join is slow (~15 s), the call fails, or the student prefers typing. Hidden while a live tutor has joined. Typed turns are not seen by the live agent; a text-started conversation is saved as `ended` and can continue by voice with `conversation_id`.
 5. Rename: `PATCH /voice_qna/conversations/{id}`. Empty title restores the automatic name. List is student-wide; the panel shows only this chapter (`document_title` ↔ `source_filename`) and hides silent calls.
 

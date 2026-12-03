@@ -353,7 +353,7 @@ export default function ReportsWorkspace({ scope = 'platform', collegeName = '',
               </PanelEmpty>
             </div>
           )}
-          {rows.length ? (
+          {total ? (
             <Pager page={page} pageSize={PAGE_SIZE} total={total} shown={rows.length} onPage={setPage} noun="rows" />
           ) : null}
         </Panel>

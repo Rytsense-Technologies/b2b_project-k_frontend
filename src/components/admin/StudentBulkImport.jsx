@@ -21,13 +21,34 @@ const ALIASES = {
   sem: 'semester', 'current semester': 'semester',
 };
 
-/** RFC 4180-ish CSV: quoted fields, escaped quotes, CRLF / LF. */
+/** File bytes -> text. Excel saves "CSV UTF-8", plain "CSV" (Windows-1252) or "Unicode Text" (UTF-16). */
+export function decodeCsv(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** RFC 4180-ish CSV: quoted fields, escaped quotes, CRLF / LF; comma, semicolon or tab (read from the header line).
+ * Every row carries `line`, its line in the spreadsheet, because blank rows are skipped. */
 export function parseCsv(text) {
   const rows = [];
   let row = [];
   let field = '';
   let quoted = false;
+  let line = 1;
   const src = text.replace(/^﻿/, '');
+  const header = src.split(/[\r\n]/, 1)[0];
+  const sep = [',', ';', '\t'].sort((a, b) => header.split(b).length - header.split(a).length)[0];
+  const endRow = () => {
+    row.push(field); field = '';
+    if (row.some((v) => v.trim() !== '')) rows.push(Object.assign(row, { line }));
+    row = [];
+    line += 1;
+  };
   for (let i = 0; i < src.length; i += 1) {
     const ch = src[i];
     if (quoted) {
@@ -35,16 +56,13 @@ export function parseCsv(text) {
         if (src[i + 1] === '"') { field += '"'; i += 1; } else quoted = false;
       } else field += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === sep) { row.push(field); field = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && src[i + 1] === '\n') i += 1;
-      row.push(field); field = '';
-      if (row.some((v) => v.trim() !== '')) rows.push(row);
-      row = [];
+      endRow();
     } else field += ch;
   }
-  row.push(field);
-  if (row.some((v) => v.trim() !== '')) rows.push(row);
+  endRow();
   return rows;
 }
 
@@ -65,7 +83,7 @@ export function rowsFromCsv(text) {
     return { rows: [], error: `Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Use the template.` };
   }
   const rows = table.slice(1).map((values) => {
-    const out = {};
+    const out = { line: values.line };
     keys.forEach((k, i) => { if (k) out[k] = (values[i] ?? '').trim(); });
     return out;
   });
@@ -77,7 +95,9 @@ export function rowsFromCsv(text) {
 }
 
 function csvCell(v) {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  // A cell Excel would run as a formula is kept as text. "+91 ..." and "-" followed by a digit are plain values.
+  if (/^([=@\t\r]|[+-](?!\d))/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -109,6 +129,8 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
   const [checkFailed, setCheckFailed] = useState(false);
   const [result, setResult] = useState(null); // dry run or final response
   const [busy, setBusy] = useState(false);
+
+  const rowOf = (n) => rows.find((r) => r.line === n) || {};
 
   const reset = () => {
     setFileName('');
@@ -152,7 +174,7 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
     }
     const reader = new FileReader();
     reader.onload = () => {
-      const { rows: parsed, error } = rowsFromCsv(String(reader.result || ''));
+      const { rows: parsed, error } = rowsFromCsv(decodeCsv(reader.result));
       if (error) {
         setFileError(error);
         return;
@@ -161,7 +183,7 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
       check(parsed);
     };
     reader.onerror = () => setFileError('Could not read this file.');
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const create = async () => {
@@ -190,7 +212,7 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
   const errorRows = () => downloadCsv('quirri-students-to-fix.csv', [
     [...COLUMNS, 'problem'],
     ...(result?.rows || []).filter((r) => r.status === 'error').map((r) => {
-      const src = rows[r.row - 2] || {};
+      const src = rowOf(r.row);
       return [...COLUMNS.map((c) => src[c] ?? ''), r.errors.join(' ')];
     }),
   ]);
@@ -264,7 +286,7 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
             <span className="ad-drop-copy">
               <b>{fileName || 'Drop a CSV file, or click to browse'}</b>
               <small>
-                {busy && !result ? 'Checking every row…' : rows.length ? `${countLabel(rows.length)} student${rows.length === 1 ? '' : 's'} in this file` : 'Save your spreadsheet as CSV (UTF-8)'}
+                {busy && !result ? 'Checking every row…' : rows.length ? `${countLabel(rows.length)} student${rows.length === 1 ? '' : 's'} in this file` : 'In Excel, use File › Save as › CSV'}
               </small>
             </span>
             <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => readFile(e.target.files?.[0])} />
@@ -318,7 +340,7 @@ export default function StudentBulkImport({ open, onClose, onImported, sampleDep
                         <b>{[r.first_name, r.last_name].filter(Boolean).join(' ') || '—'}</b>
                         <small className="ad-cell-sub">{r.email || '—'}</small>
                       </td>
-                      <td>{r.department || rows[r.row - 2]?.department || '—'}</td>
+                      <td>{r.department || rowOf(r.row).department || '—'}</td>
                       <td>{r.program ? `${r.program}${r.semester ? ` · ${r.semester}` : ''}` : '—'}</td>
                       <td>
                         {r.status === 'error' ? (

@@ -2,7 +2,7 @@
 export const PAGE_META = {
   '/admin/dashboard': {
     title: 'Dashboard',
-    subtitle: 'Last 30 days across your college.',
+    subtitle: 'Last 7 days across your college.',
   },
   '/admin/structure': {
     title: 'Academic structure',

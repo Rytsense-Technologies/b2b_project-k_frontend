@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createLatestRequest } from '@/lib/latestRequest';
 import { reportLookupFailure } from '@/lib/lookupFailure';
 
@@ -47,6 +47,9 @@ export function useAsyncResource(loader, deps = [], { lookup = '' } = {}) {
     } catch (err) {
       if (!silent && ticket.current()) {
         setError(err);
+        // Drop stale rows so cascading selects (e.g. Subject after Semester) do not
+        // keep reading the previous parent’s list as if this load returned empty.
+        setData(null);
         if (lookup) reportLookupFailure(lookup, err);
       }
       throw err;
@@ -54,6 +57,13 @@ export function useAsyncResource(loader, deps = [], { lookup = '' } = {}) {
       if (ticket.finish() && !silent) setLoading(false);
     }
   }, deps);
+
+  // Before paint when deps change: mark loading. Without this, one frame still has
+  // loading=false + empty/stale data, so cascading QuirriSelects (Subject/Chapter after
+  // Semester) stay disabled with “No subjects…” even when the semester has rows (D-35).
+  useLayoutEffect(() => {
+    setLoading(true);
+  }, [reload]);
 
   useEffect(() => {
     reload().catch(() => {});

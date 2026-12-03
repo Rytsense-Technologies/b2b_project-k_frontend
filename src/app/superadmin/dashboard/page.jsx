@@ -28,16 +28,10 @@ import { formatCount, formatMinutes, formatPct } from '@/lib/superadmin/format';
 import { overallHealth, toNumber } from '@/lib/superadmin/health';
 import { isInterviewOff } from '@/lib/product/interviewOff';
 import { titleCase } from '@/lib/student/learning';
+import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_RANGES, dashboardRange, dashboardRangeLabel } from '@/lib/product/dashboardRange';
 
-/** The five ranges GET /dashboard accepts (reports.py RANGES). */
-const RANGES = [
-  { value: 'last_7_days', label: 'Last 7 days' },
-  { value: 'last_30_days', label: 'Last 30 days' },
-  { value: 'last_90_days', label: 'Last 90 days' },
-  { value: 'this_semester', label: 'This semester' },
-  { value: 'all_time', label: 'All time' },
-];
-const RANGE_KEYS = RANGES.map((r) => r.value);
+/** The five ranges GET /dashboard accepts (reports.py RANGES); D-45: opens on the last 7 days. */
+const RANGES = DASHBOARD_RANGES;
 
 const METRICS = [
   { value: 'completion', label: 'Completion' },
@@ -85,7 +79,7 @@ async function loadAttention() {
     totalOf(() => usersApi.getUsers({ status: 'pending', pageSize: 1 })),
     totalOf(() => collegesApi.list({ is_active: false, pageSize: 1 })),
     // Same 7-day window the retry endpoint uses, so the number matches what Retry resends.
-    totalOf(() => notificationsApi.listDeliveries({ status: 'failed', days: 7, page: 1, page_size: 1 })),
+    totalOf(() => notificationsApi.listDeliveries({ status: 'failed', channel: 'email', days: 7, page: 1, page_size: 1 })),
   ]);
   const items = [];
   if (health) {
@@ -159,8 +153,8 @@ function DashboardView() {
   useEffect(() => setMounted(true), []);
   const name = mounted ? firstNameOf(user) : '';
 
-  const [url, setUrl] = useUrlState({ range: 'last_30_days', metric: 'completion' });
-  const range = RANGE_KEYS.includes(url.range) ? url.range : 'last_30_days';
+  const [url, setUrl] = useUrlState({ range: DASHBOARD_DEFAULT_RANGE, metric: 'completion' });
+  const range = dashboardRange(url.range);
   const metric = METRICS.some((m) => m.value === url.metric) ? url.metric : 'completion';
   const { data, loading, error, reload } = useAsyncResource(
     () => fetchOptional(() => dashboardApi.getOverview({ range })),
@@ -203,11 +197,18 @@ function DashboardView() {
     ? (quizWeight ? `${Math.round((quizRows.reduce((a, r) => a + Number(r.quiz_avg) * Number(r.assessments), 0) / quizWeight) * 10) / 10}%` : '—')
     : m('avg assessment score')?.value;
   const avgScore = pct(scoreValue);
-  const scoreSub = data ? (mix.assessments ? plural(mix.assessments, 'assessment', 'assessments') : 'No scored attempts yet') : null;
+  const rangeLabel = dashboardRangeLabel(range);
+  const scoreSub = data
+    ? `${mix.assessments ? plural(mix.assessments, 'assessment', 'assessments') : 'No scored attempts'} · ${rangeLabel.toLowerCase()}`
+    : null;
+  // Institutions / active students are current snapshots; completion is cumulative — label them so
+  // the date-range control is not read as applying to every tile (D-10).
+  const studentSub = data
+    ? `${m('active students')?.trend || 'Current'} · ${formatMinutes(watchMinutes)} watched, ${rangeLabel.toLowerCase()}`
+    : null;
   const kpis = [
     { icon: 'building', label: 'Institutions', value: m('institutions') ? formatCount(m('institutions').value) : null, sub: m('institutions')?.trend },
-    // Watch time rides on the students tile so the row stays at four tiles (spec: max 4 per row).
-    { icon: 'users', label: 'Active students', value: m('active students') ? formatCount(m('active students').value) : null, sub: data ? formatMinutes(watchMinutes) : null },
+    { icon: 'users', label: 'Active students', value: m('active students') ? formatCount(m('active students').value) : null, sub: studentSub },
     { icon: 'tick', label: 'Completion rate', value: m('completion rate')?.value, sub: m('completion rate')?.trend },
     {
       icon: 'chart',
@@ -237,7 +238,6 @@ function DashboardView() {
 
   const isBand = metric === 'completion' || metric === 'score';
   const attentionItems = attention?.items || [];
-  const rangeLabel = RANGES.find((r) => r.value === range)?.label || 'Last 30 days';
 
   return (
     <ModulePage className="sa-page sa-dash">
@@ -310,6 +310,8 @@ function DashboardView() {
           className="sa-compare"
         >
           {firstLoad ? <p className="dv-empty">Loading institutions…</p> : (
+            <>
+            <p className="sa-live">{metric === 'completion' ? 'All time · does not change with the date range' : rangeLabel}</p>
             <MetricList
               label="Institution comparison"
               items={comparison}
@@ -317,6 +319,7 @@ function DashboardView() {
               format={metric === 'watch' ? formatMinutes : isBand ? formatPct : undefined}
               empty="No active colleges yet."
             />
+            </>
           )}
         </Panel>
 

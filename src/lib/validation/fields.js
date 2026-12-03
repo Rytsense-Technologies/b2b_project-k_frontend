@@ -10,8 +10,10 @@ import {
   normalizePhone,
   normalizeSearch,
   formatIndianPhone,
+  toProperCase,
   trimValue,
 } from './normalize';
+import { nameProblem } from './names';
 
 /**
  * Field Rules Catalog — single source of truth for charset, length, messages.
@@ -20,9 +22,12 @@ import {
  * Quirri §34: errors must be calm, specific, and actionable.
  */
 
-const PERSON_NAME_RE = /^[\p{L}][\p{L}\s.'’-]*$/u;
-const INSTITUTION_NAME_RE = /^[\p{L}\d][\p{L}\d\s&.,()\-’']*$/u;
-const PLACE_NAME_RE = /^[\p{L}][\p{L}\s.'’-]*$/u;
+// \p{M}: vowel signs of Indian scripts. Without them "அருண்" loses its signs while typing.
+const PERSON_NAME_RE = /^[\p{L}][\p{L}\p{M}\s.'’\u200c\u200d-]*$/u;
+const INSTITUTION_NAME_RE = /^[\p{L}\d][\p{L}\p{M}\d\s&.,()\-’']*$/u;
+// Characters no institution / department / programme / subject / chapter name may hold (names.js has the rules).
+const ENTITY_NAME_STRIP = /[^\p{L}\p{M}0-9\s.,'’&()\-:/+#‌‍]/gu;
+const PLACE_NAME_RE = /^[\p{L}][\p{L}\p{M}\s.'’-]*$/u;
 const CODE_RE = /^[A-Za-z0-9_-]+$/;
 const ADDRESS_RE = /^[\p{L}\d\s&.,#/\-()'’]+$/u;
 
@@ -54,18 +59,52 @@ export const FIELD_RULES = {
     inputMode: 'text',
     autoComplete: 'name',
     type: 'text',
-    filter: (incoming) => incoming.replace(/[^\p{L}\s.'’-]/gu, ''),
+    filter: (incoming) => incoming.replace(/[^\p{L}\p{M}\s.'’\u200c\u200d-]/gu, ''),
+    format: (value) => toProperCase(value),
   },
+  // D-46..D-51, D-60: names of institutions and of the academic structure. The input leaves out only what no
+  // name may hold; what this kind of name may not hold (digits in a college name, "/" in a programme) stays
+  // in the field with the rule's message, so a pasted "hbfe6458475" is refused instead of saved as "Hbfe".
   institutionName: {
     id: 'institutionName',
-    labelHint: 'Letters, numbers, and limited punctuation',
+    labelHint: "Letters, spaces and . , ' & ( ) -",
     min: 2,
     max: 160,
-    pattern: INSTITUTION_NAME_RE,
     inputMode: 'text',
     autoComplete: 'organization',
     type: 'text',
-    filter: (incoming) => incoming.replace(/[^\p{L}\d\s&.,()\-’']/gu, ''),
+    filter: (incoming) => incoming.replace(ENTITY_NAME_STRIP, ''),
+    format: (value) => toProperCase(value, { minorWords: true }),
+  },
+  departmentName: {
+    id: 'departmentName',
+    labelHint: "Letters, spaces and . , ' & ( ) -",
+    min: 2,
+    max: 160,
+    inputMode: 'text',
+    autoComplete: 'off',
+    type: 'text',
+    filter: (incoming) => incoming.replace(ENTITY_NAME_STRIP, ''),
+  },
+  programmeName: {
+    id: 'programmeName',
+    labelHint: "Letters, numbers, spaces and . , ' & ( ) -",
+    min: 2,
+    max: 160,
+    inputMode: 'text',
+    autoComplete: 'off',
+    type: 'text',
+    filter: (incoming) => incoming.replace(ENTITY_NAME_STRIP, ''),
+  },
+  subjectName: {
+    id: 'subjectName',
+    labelHint: "Letters, numbers, spaces and . , ' & ( ) - : / + #",
+    min: 2,
+    max: 160,
+    inputMode: 'text',
+    autoComplete: 'off',
+    type: 'text',
+    filter: (incoming) => incoming.replace(ENTITY_NAME_STRIP, ''),
   },
   placeName: {
     id: 'placeName',
@@ -76,7 +115,8 @@ export const FIELD_RULES = {
     inputMode: 'text',
     autoComplete: 'address-level2',
     type: 'text',
-    filter: (incoming) => incoming.replace(/[^\p{L}\s.'’-]/gu, ''),
+    filter: (incoming) => incoming.replace(/[^\p{L}\p{M}\s.'’-]/gu, ''),
+    format: (value) => toProperCase(value),
   },
   /** Indian PIN — always 6 digits; country is India-only. */
   pincode: {
@@ -90,6 +130,18 @@ export const FIELD_RULES = {
     type: 'text',
     filter: (incoming) => String(incoming ?? '').replace(/\D/g, '').slice(0, 6),
   },
+  /** D-26: the 6-digit code mailed to a new address (POST /auth/me/email/confirm). */
+  verificationCode: {
+    id: 'verificationCode',
+    labelHint: '6-digit code from the email',
+    min: 6,
+    max: 6,
+    pattern: /^\d{6}$/,
+    inputMode: 'numeric',
+    autoComplete: 'one-time-code',
+    type: 'text',
+    filter: (incoming) => String(incoming ?? '').replace(/\D/g, '').slice(0, 6),
+  },
   code: {
     id: 'code',
     labelHint: 'Letters, numbers, underscore, hyphen',
@@ -100,6 +152,17 @@ export const FIELD_RULES = {
     autoComplete: 'off',
     type: 'text',
     filter: (incoming) => incoming.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase(),
+  },
+  subjectCode: {
+    id: 'code',
+    labelHint: 'Letters, numbers, spaces and . _ / -',
+    min: 2,
+    max: 30,
+    pattern: /^[A-Za-z0-9][A-Za-z0-9 ._/-]{1,29}$/,
+    inputMode: 'text',
+    autoComplete: 'off',
+    type: 'text',
+    filter: (incoming) => incoming.replace(/[^A-Za-z0-9 ._/-]/g, '').toUpperCase(),
   },
   email: {
     id: 'email',
@@ -115,21 +178,37 @@ export const FIELD_RULES = {
     id: 'phone',
     labelHint: 'Indian mobile; defaults to +91',
     min: 10,
-    max: 16,
+    max: 20, // matches backend phone_number max_length; formatted "+91 98765 43210" is 15
     inputMode: 'tel',
     autoComplete: 'tel',
     type: 'tel',
     // Shown as "+91 89397 37644"; normalizePhone removes the spaces before saving.
     filter: (incoming) => {
-      const next = String(incoming ?? '');
+      let next = String(incoming ?? '');
+      // D-05: typing/pasting "+91 …" into a field that already shows "+91" gives
+      // "+91+91 …" — keep only what follows the last "+" so the code isn't doubled.
+      const lastPlus = next.lastIndexOf('+');
+      if (lastPlus > 0) {
+        // D-31: typing or pasting in front of the prefilled "+91" gives "9+91": the new digits are
+        // the number, the "+91" after them is only the prefix.
+        const before = next.slice(0, lastPlus).replace(/\D/g, '').replace(/^91$/, '');
+        const onlyPrefix = /^\+\D*(9\D*1?)?\D*$/.test(next.slice(lastPlus));
+        next = onlyPrefix && before ? before : next.slice(lastPlus);
+      }
       if (next.trim() === '' || next === '+' || next === '+9') return '+91';
       if (!next.startsWith('+')) {
-        const digits = next.replace(/\D/g, '').replace(/^91(?=\d{10})/, '');
+        // D-31: also strip a leading "0" before "91" (old-style "091…" format).
+        // "0091…" too, and the trunk "0" of "098765 43210".
+        const digits = next.replace(/\D/g, '').replace(/^0+/, '').replace(/^91(?=\d{10}$)/, '');
         return formatIndianPhone(`+91${digits}`);
       }
-      const digits = next.replace(/\D/g, '');
+      // After "+91": a trunk "0" / "00" is dropped, and so is a repeated "91" in front of a full
+      // 10-digit number. Never earlier: "+91 91234 56789" plus one digit too many must show as an
+      // error, not turn into another number.
+      let digits = next.replace(/\D/g, '').replace(/^910+/, '91');
+      while (/^9191\d{10}/.test(digits)) digits = digits.slice(2);
       if (digits.startsWith('91')) return formatIndianPhone(`+${digits}`);
-      return `+${digits}`.slice(0, 16);
+      return `+${digits}`.slice(0, 20);
     },
   },
   password: {
@@ -291,22 +370,42 @@ export function personNameField(label = 'Name', { required = true } = {}) {
     return z
       .string()
       .transform(collapseSpaces)
-      .pipe(z.union([z.literal(''), validName]));
+      .pipe(z.union([z.literal(''), validName]))
+      .transform(rule.format);
   }
 
-  return requiredString(`${label} is required`).pipe(validName);
+  return requiredString(`${label} is required`).pipe(validName).transform(rule.format);
 }
 
-export function institutionNameField(label = 'Name') {
-  const rule = FIELD_RULES.institutionName;
-  return requiredString(`${label} is required`).pipe(
-    z
-      .string()
-      .min(1, `${label} is required`)
-      .min(rule.min, `${label} must be at least ${rule.min} characters`)
-      .max(rule.max, `${label} must be ${rule.max} characters or fewer`)
-      .regex(rule.pattern, `Enter a valid ${label.toLowerCase()}`),
-  );
+const NAME_FIELD_TYPE = {
+  university: 'institutionName',
+  college: 'institutionName',
+  department: 'departmentName',
+  programme: 'programmeName',
+  subject: 'subjectName',
+  chapter: 'subjectName',
+};
+
+/**
+ * Name of a university, college, department, programme, subject or chapter (D-46..D-51, D-60): the rules of
+ * names.js, the same the API applies. Edit forms use editResolver, so an untouched older name stays editable.
+ */
+export function entityNameField(label, kind) {
+  const rule = FIELD_RULES[NAME_FIELD_TYPE[kind]];
+  const valid = z
+    .string()
+    .min(1, `${label} is required`)
+    .max(rule.max, `${label} must be ${rule.max} characters or fewer`)
+    .superRefine((value, ctx) => {
+      const problem = nameProblem(value, kind, label);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem.message });
+    });
+  const field = requiredString(`${label} is required`).pipe(valid);
+  return rule.format ? field.transform(rule.format) : field;
+}
+
+export function institutionNameField(label = 'Name', kind = /college/i.test(label) ? 'college' : 'university') {
+  return entityNameField(label, kind);
 }
 
 export function placeNameField(label = 'Place', { required = false } = {}) {
@@ -325,7 +424,8 @@ export function placeNameField(label = 'Place', { required = false } = {}) {
             .max(rule.max, `${label} must be ${rule.max} characters or fewer`)
             .regex(rule.pattern, `Enter a valid ${label.toLowerCase()}`),
         ]),
-      );
+      )
+      .transform(rule.format);
   }
   return requiredString(`${label} is required`).pipe(
     z
@@ -334,7 +434,16 @@ export function placeNameField(label = 'Place', { required = false } = {}) {
       .min(rule.min, `${label} must be at least ${rule.min} characters`)
       .max(rule.max, `${label} must be ${rule.max} characters or fewer`)
       .regex(rule.pattern, `Enter a valid ${label.toLowerCase()}`),
-  );
+  ).transform(rule.format);
+}
+
+/** D-26: the 6-digit code sent to a new e-mail address. */
+export function verificationCodeField(label = 'Code') {
+  const rule = FIELD_RULES.verificationCode;
+  return z
+    .string({ error: `Enter the ${label.toLowerCase()}` })
+    .transform((v) => String(v ?? '').replace(/\D/g, ''))
+    .pipe(z.string().min(1, `Enter the ${label.toLowerCase()}`).regex(rule.pattern, `Enter the ${rule.max}-digit ${label.toLowerCase()}`));
 }
 
 /** Indian 6-digit PIN. Country is always India in this product. */
@@ -379,6 +488,24 @@ export function codeField(label = 'Code', { required = true } = {}) {
     .pipe(valid);
 }
 
+/** Official subject code (D-25): the same characters and length the API accepts. */
+export function subjectCodeField(label = 'Subject code', { required = true } = {}) {
+  const rule = FIELD_RULES.subjectCode;
+  const valid = z
+    .string()
+    .min(1, `${label} is required`)
+    .min(rule.min, `${label} must be at least ${rule.min} characters`)
+    .max(rule.max, `${label} must be ${rule.max} characters or fewer`)
+    .regex(rule.pattern, `${label} must start with a letter or number and use letters, numbers, spaces and . _ / - only`);
+  return z
+    .string({ error: `${label} is required` })
+    .transform((v) => collapseSpaces(v).toUpperCase())
+    .pipe(required ? valid : z.union([z.literal(''), valid]));
+}
+
+/** An ID the API assigns: shown, never typed or sent, so whatever an older record holds must not block the form. */
+export const displayCodeField = z.string().nullish();
+
 export function emailField(label = 'Email') {
   const rule = FIELD_RULES.email;
   return z
@@ -400,16 +527,13 @@ export function emailField(label = 'Email') {
  */
 export function toIndianMobile(value) {
   const s = String(value ?? '').replace(/[\s\-().]/g, '');
-  let d;
-  if (/^\+91\d{10}$/.test(s)) d = s.slice(3);
-  else if (/^91\d{10}$/.test(s)) d = s.slice(2);
-  else if (/^0\d{10}$/.test(s)) d = s.slice(1);
-  else if (/^\d{10}$/.test(s)) d = s;
-  else return null;
-  return /^[6-9]\d{9}$/.test(d) ? `+91${d}` : null;
+  const m = /^(?:(?:\+|00|0)?91)?0?([6-9]\d{9})$/.exec(s);
+  return m ? `+91${m[1]}` : null;
 }
 
-export const PHONE_RULE_MESSAGE = 'Enter a 10-digit Indian mobile number';
+// D-31: clarify that the number must start with 6, 7, 8, or 9 so users who
+// enter a valid-length number starting with 1–5 understand why it was rejected.
+export const PHONE_RULE_MESSAGE = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8, or 9';
 
 export function phoneField(label = 'Phone', { required = true } = {}) {
   const toMobile = (v, ctx) => {
@@ -637,6 +761,13 @@ export function positiveIntField(label = 'Number', { required = false, max = 999
     .transform((digits) => (digits ? Number(digits) : null));
 }
 
+/** Characters of `value` the field does not accept (D-19: shown to the user, never removed silently). */
+export function rejectedCharacters(fieldType, value) {
+  const { filter } = getFieldRule(fieldType);
+  if (!filter) return [];
+  return [...new Set(Array.from(String(value ?? '')).filter((ch) => ch.trim() && !filter(ch)))];
+}
+
 /** Apply catalog filter for controlled inputs (keystroke / paste). */
 export function applyFieldFilter(fieldType, nextValue, currentValue = '') {
   const rule = getFieldRule(fieldType);
@@ -644,5 +775,8 @@ export function applyFieldFilter(fieldType, nextValue, currentValue = '') {
   if (!rule.filter) {
     return raw.slice(0, rule.max);
   }
-  return rule.filter(raw, currentValue).slice(0, rule.max);
+  const filtered = rule.filter(raw, currentValue);
+  // D-05: phone must not silently truncate — Zod reports extra / invalid digits.
+  if (fieldType === 'phone') return filtered;
+  return filtered.slice(0, rule.max);
 }

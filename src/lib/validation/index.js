@@ -7,10 +7,13 @@ export {
   FIELD_RULES,
   getFieldRule,
   applyFieldFilter,
+  rejectedCharacters,
   personNameField,
   institutionNameField,
+  entityNameField,
   placeNameField,
   pincodeField,
+  verificationCodeField,
   codeField,
   emailField,
   phoneField,
@@ -38,6 +41,7 @@ export {
   normalizeEmail,
   normalizePhone,
   formatIndianPhone,
+  toProperCase,
   normalizeCode,
   normalizeSearch,
 } from './normalize';
@@ -57,6 +61,7 @@ export {
 
 export {
   platformUserCreateSchema,
+  platformUserProfileSchema,
   tenantMemberCreateSchema,
   tenantStudentCreateSchema,
   tenantFacultyCreateSchema,
@@ -67,6 +72,7 @@ export {
 } from './schemas/users';
 
 export {
+  collegeAdminSchema,
   collegeCreateSchema,
   collegeUpdateSchema,
 } from './schemas/colleges';
@@ -83,12 +89,14 @@ export {
   programmeUpdateSchema,
   semesterSchema,
   subjectSchema,
+  subjectUpdateSchema,
   chapterSchema,
 } from './schemas/academics';
 
 export {
   settingsProfileSchema,
   settingsPasswordSchema,
+  settingsConfirmEmailSchema,
 } from './schemas/settings';
 
 export {

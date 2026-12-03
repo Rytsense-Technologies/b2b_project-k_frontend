@@ -41,7 +41,9 @@ import {
   SUPPORTED_EXTENSIONS,
   UPLOAD_LIMITS,
   computeJobProgress,
+  renderTimeNote,
   summarizeEduVideoError,
+  uploadTooLargeMessage,
 } from '@/lib/api/admin/eduVideo';
 import MultiDocumentPicker, { validateDocuments } from '@/components/shared/MultiDocumentPicker';
 import { mcqApi, mcqGenerateErrorMessage, mcqSetState, waitForMcqGeneration } from '@/lib/api/mcq';
@@ -52,6 +54,8 @@ import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { useAuth } from '@/hooks/useAuth';
 import { useTabParam, useUrlState } from '@/hooks/useUrlState';
 import { FIELD_RULES } from '@/lib/validation';
+import { nameProblem } from '@/lib/validation/names';
+import BreakText from '@/components/shared/BreakText';
 
 const POLL_ACTIVE_MS = 4000;
 const POLL_IDLE_MS = 20000;
@@ -64,7 +68,7 @@ const MAX_PAGES = 20;
 function uploadErrorMessage(err) {
   const status = err?.response?.status;
   if (status === 403) return 'You don’t have permission to upload content.';
-  if (status === 413) return 'The upload is too large. Keep all documents together under 50 MB.';
+  if (status === 413) return uploadTooLargeMessage(err?.response?.data?.detail);
   return apiErrorMessage(err, 'Upload failed. Please try again.');
 }
 
@@ -121,6 +125,14 @@ function chapterName(job) {
   return job?.chapter_title || job?.source_filename || 'Untitled chapter';
 }
 
+/** What an unlinked chapter needs next (D-27): it can be neither sent for review nor published. */
+function unlinkedNote(stage) {
+  if (stage === 'published') return 'Not linked to a chapter, so students can’t find it. Unpublish it, then link it.';
+  if (stage === 'awaiting_approval') return 'Not linked to a chapter. Link it before it can be published.';
+  if (stage === 'completed') return 'Not linked to a chapter. Link it before sending to the HOD.';
+  return 'Not linked to a chapter';
+}
+
 function shortDate(value) {
   const d = new Date(value || '');
   return Number.isNaN(d.getTime())
@@ -155,9 +167,9 @@ function statusBadge(job) {
     case 'failed':
       return { label: 'Failed', tone: 'err', progress: null, error: job?.error || null, filterKey: 'failed' };
     case 'completed':
-      return { label: STAGE_LABEL.completed, tone: 'info', progress: null, error: null, filterKey: 'completed' };
+      return { label: STAGE_LABEL.completed, tone: 'info', progress: null, error: job?.error || null, filterKey: 'completed' };
     case 'awaiting_approval':
-      return { label: STAGE_LABEL.awaiting_approval, tone: 'amber', progress: null, error: null, filterKey: 'awaiting_approval' };
+      return { label: STAGE_LABEL.awaiting_approval, tone: 'amber', progress: null, error: job?.error || null, filterKey: 'awaiting_approval' };
     case 'published':
       return { label: 'Published', tone: 'good', progress: null, error: null, filterKey: 'published' };
     case 'stalled':
@@ -167,11 +179,21 @@ function statusBadge(job) {
           ? 'Waiting for a start that never came. Resume it or remove it.'
           : 'No progress for over 30 minutes. Remove it and upload again.',
       };
-    default:
+    default: {
+      const rendering = job?.status === JOB_STATUS.RENDERING;
+      const stageLabel = job?.stage_label
+        || (job?.stage === 'encoding_video' ? 'Encoding the video'
+          : job?.stage === 'rendering_slides' ? 'Rendering slides'
+            : rendering ? 'Rendering' : 'Generating');
       return {
-        label: job?.status === JOB_STATUS.RENDERING ? 'Rendering' : 'Generating',
-        tone: 'off', progress: computeJobProgress(job), error: null, filterKey: 'generating',
+        label: stageLabel,
+        tone: 'off',
+        progress: computeJobProgress(job),
+        error: null,
+        filterKey: 'generating',
+        note: renderTimeNote(job),
       };
+    }
   }
 }
 
@@ -406,19 +428,22 @@ function ContentStudio({ platformScope = false }) {
     () => (programDetail?.semesters || []).filter((s) => s.is_active !== false),
     [programDetail],
   );
-  const { data: subjectData } = useAsyncResource(
+  const { data: subjectData, loading: subjectLoading, error: subjectError } = useAsyncResource(
     () => (semesterId ? fetchData(() => academicsApi.listSubjects(semesterId)) : Promise.resolve(null)),
     [semesterId],
     { lookup: 'subjects' },
   );
   const subjects = useMemo(() => asList(subjectData, []), [subjectData]);
-  const { data: chapterData } = useAsyncResource(
+  const { data: chapterData, loading: chapterLoading, error: chaptersLoadError } = useAsyncResource(
     () => (subjectId ? fetchData(() => academicsApi.listChapters(subjectId)) : Promise.resolve(null)),
     [subjectId],
     { lookup: 'chapters' },
   );
   const chapters = useMemo(() => asList(chapterData, []), [chapterData]);
   const linkedChapter = chapters.find((c) => c.id === chapterId) || null;
+  // D-35: loading flag must cover the dep-change gap (see useAsyncResource layout reset).
+  const subjectDisabled = !semesterId || subjectLoading || Boolean(subjectError) || (!subjectLoading && !subjects.length);
+  const chapterDisabled = !subjectId || chapterLoading || Boolean(chaptersLoadError) || (!chapterLoading && !chapters.length);
 
   const {
     data: jobsData,
@@ -534,7 +559,16 @@ function ContentStudio({ platformScope = false }) {
   };
 
   // POST /jobs/{id}/send-to-hod — only valid once the video is DONE (the server 400s otherwise).
-  const sendToHod = async (jobId) => {
+  // D-27: must be linked to a chapter first (works with old backends that still accept unlinked publish).
+  const sendToHod = async (job) => {
+    const jobId = typeof job === 'string' ? job : job?.job_id;
+    const row = typeof job === 'string' ? jobs.find((j) => j.job_id === jobId) : job;
+    if (!jobId) return;
+    if (row && !row.chapter_id) {
+      toast.error('Link this video to a chapter first. It cannot be published without one.');
+      setLinkJob(row);
+      return;
+    }
     setSendingId(jobId);
     try {
       await eduVideoApi.sendToHod(jobId);
@@ -603,14 +637,11 @@ function ContentStudio({ platformScope = false }) {
 
   const validateChapter = (value) => {
     const trimmed = String(value || '').trim();
-    const rule = FIELD_RULES.academicLabel;
+    const rule = FIELD_RULES.subjectName;
     if (!trimmed) return 'Enter a chapter title.';
-    if (trimmed.length < rule.min) return `Chapter title must be at least ${rule.min} characters.`;
     if (trimmed.length > rule.max) return `Chapter title must be ${rule.max} characters or fewer.`;
-    if (!rule.pattern.test(trimmed)) {
-      return 'Enter a valid chapter title using letters, numbers, and common punctuation.';
-    }
-    return '';
+    // D-60: the chapter name rules, the same as Add chapter and the API.
+    return nameProblem(trimmed, 'chapter')?.message || '';
   };
 
   const handleUpload = async () => {
@@ -623,7 +654,8 @@ function ContentStudio({ platformScope = false }) {
       toast.error('Select a department.');
       return;
     }
-    const titleErr = validateChapter(chapterTitle);
+    // A linked chapter brings its saved title, which may be older than the name rules.
+    const titleErr = linkedChapter ? '' : validateChapter(chapterTitle);
     setChapterError(titleErr);
     if (titleErr) {
       toast.error(titleErr);
@@ -714,6 +746,7 @@ function ContentStudio({ platformScope = false }) {
     (!platformScope || collegeId)
     && departmentId
     && chapterTitle.trim()
+    && chapterId
     && docCheck.valid
     && !uploading,
   );
@@ -772,10 +805,17 @@ function ContentStudio({ platformScope = false }) {
     icon: 'tree',
     onClick: () => setLinkJob(job),
   });
+  // A re-render failed and the earlier video was kept: it cannot be published until a regenerate succeeds.
+  const regenerateItem = (job) => (job.error && job.can_regenerate ? {
+    label: resumingId === job.job_id ? 'Regenerating…' : 'Regenerate',
+    icon: 'refresh',
+    disabled: resumingId === job.job_id,
+    onClick: () => retryJob(job.job_id),
+  } : null);
   const historyItem = (job) => ({ label: 'Review history', icon: 'clock', onClick: () => setHistoryJob(job) });
   const previewItem = (job) => ({ label: 'Preview video', icon: 'play', onClick: () => setPreviewJob(job) });
   const unpublishItem = (job) => ({
-    label: unpublishingId === job.job_id ? 'Unpublishingâ€¦' : 'Unpublish',
+    label: unpublishingId === job.job_id ? 'Unpublishing…' : 'Unpublish',
     icon: 'back',
     disabled: unpublishingId === job.job_id,
     onClick: () => setConfirmUnpublish(job),
@@ -799,21 +839,38 @@ function ContentStudio({ platformScope = false }) {
     let primary = null;
     let menu = [];
     if (stage === 'completed') {
-      primary = (
+      const noLink = !job.chapter_id;
+      primary = noLink ? (
+        <button
+          type="button"
+          className="sd-btn sd-btn--ghost sd-btn--sm"
+          onClick={() => setLinkJob(job)}
+          onMouseEnter={(e) => show(e, 'Link this chapter to the academic structure before sending it for review', 'top')}
+          onMouseLeave={hide}
+          onFocus={(e) => show(e, 'Link this chapter to the academic structure before sending it for review', 'top')}
+          onBlur={hide}
+        >
+          <Icon name="tree" size={14} /> Link chapter
+        </button>
+      ) : (
         <button
           type="button"
           className="sd-btn sd-btn--teal sd-btn--sm"
           disabled={sendingId === job.job_id}
-          onClick={() => sendingId !== job.job_id && sendToHod(job.job_id)}
+          onClick={() => sendingId !== job.job_id && sendToHod(job)}
         >
           <Icon name="send" size={14} />
           {sendingId === job.job_id ? 'Sending…' : 'Send to HOD'}
         </button>
       );
-      menu = [previewItem(job), slidesItem(job), mcqItem(job), linkItem(job), job.sent_to_hod_at ? historyItem(job) : null];
+      menu = [
+        previewItem(job), regenerateItem(job), slidesItem(job), mcqItem(job), linkItem(job),
+        job.sent_to_hod_at ? historyItem(job) : null,
+        noLink ? removeItem(job) : null, // an upload nobody can place must not stay in the library for ever
+      ];
     } else if (stage === 'awaiting_approval') {
       primary = previewButton(job);
-      menu = [slidesItem(job), mcqItem(job), linkItem(job), historyItem(job)];
+      menu = [regenerateItem(job), slidesItem(job), mcqItem(job), linkItem(job), historyItem(job)];
     } else if (stage === 'published') {
       primary = previewButton(job);
       menu = [mcqItem(job), linkItem(job), historyItem(job), unpublishItem(job), removeItem(job)];
@@ -840,12 +897,13 @@ function ContentStudio({ platformScope = false }) {
           onClick={() => resumingId !== job.job_id && retryJob(job.job_id)}
         >
           <Icon name="refresh" size={14} />
-          {resumingId === job.job_id ? 'Retrying…' : 'Retry'}
+          {resumingId === job.job_id ? 'Regenerating…' : 'Regenerate'}
         </button>
       ) : null;
       menu = [
         previewable ? previewItem(job) : null,
-        previewable ? slidesItem(job) : null,
+        // D-73: a render that failed on one slide keeps its slides: edit that slide, then Save & regenerate.
+        previewable || canRetryFailedJob(job) ? slidesItem(job) : null,
         previewable ? mcqItem(job) : null,
         previewable ? linkItem(job) : null,
         job.sent_to_hod_at ? historyItem(job) : null,
@@ -865,11 +923,12 @@ function ContentStudio({ platformScope = false }) {
     );
   };
 
+  // One block: on a phone the cell is a flex row, and loose children squeezed the progress bar to nothing.
   const statusCell = (job, badge) => (
-    <>
+    <div style={{ flex: '0 1 240px', minWidth: 0 }}>
       <StatusPill active on={badge.label} tone={badge.tone} />
       {typeof badge.progress === 'number' ? (
-        <div className="ad-progress" aria-label={`${badge.progress}% done`}>
+        <div className="ad-progress" aria-label={`${badge.label || 'Progress'} · ${badge.progress}% done`}>
           <span className="ad-progress-bar"><i style={{ width: `${badge.progress}%` }} /></span>
           <small>{badge.progress}%</small>
         </div>
@@ -896,7 +955,7 @@ function ContentStudio({ platformScope = false }) {
         );
       })() : null}
       {badge.note ? <div className="ad-muted sa-job-note">{badge.note}</div> : null}
-    </>
+    </div>
   );
 
   const listToolbar = (
@@ -940,15 +999,15 @@ function ContentStudio({ platformScope = false }) {
           ]}
         />
       ) : null}
-      {hasFilters ? (
-        <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear filters</button>
-      ) : null}
       <div className="cs-seg-row">
         <SegTabs
           label="Filter by status"
           options={STATUS_TABS}
           value={filters.stage}
           onChange={(v) => setFilters({ stage: v, page: '1' })}
+          trailing={hasFilters ? (
+            <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
+          ) : null}
         />
       </div>
     </>
@@ -1028,7 +1087,9 @@ function ContentStudio({ platformScope = false }) {
           title={platformScope ? 'Library' : 'Chapters'}
           sub={hasFilters
             ? `${countLabel(filteredJobs.length)} of ${countLabel(jobs.length)} chapters match`
-            : 'Every uploaded chapter and where it is in review'}
+            : (platformScope
+              ? 'Every college’s chapters, including drafts. Until a chapter is published only that college’s staff and Super Admin can see it.'
+              : 'Every uploaded chapter and where it is in review')}
           toolbar={listToolbar}
           bodyClassName={null}
         >
@@ -1101,17 +1162,22 @@ function ContentStudio({ platformScope = false }) {
                             <div className="pm-person">
                               <span className="ad-file-ic" aria-hidden="true"><Icon name="doc" size={16} /></span>
                               <div>
-                                <b>{chapterName(job)}</b>
-                                {job.chapter_title && job.source_filename ? <small>{job.source_filename}</small> : null}
+                                <b><BreakText>{chapterName(job)}</BreakText></b>
+                                {platformScope && !collegeNameOf(job) ? <small>Old upload without a college</small> : null}
+                                {job.chapter_title && job.source_filename ? <small><BreakText>{job.source_filename}</BreakText></small> : null}
                               </div>
                             </div>
                           </td>
                           <td data-label={platformScope ? 'College' : 'Department'}>
                             <div className="cs-where">
                               <span>{where || '—'}</span>
-                              <small className={job.chapter_id ? '' : 'is-muted'}>
-                                {job.chapter_path || 'Not linked to a chapter'}
-                              </small>
+                              {job.chapter_id ? (
+                                <small>{job.chapter_path || '—'}</small>
+                              ) : (
+                                <small className="cs-unlink-warn">
+                                  <Icon name="alert" size={12} /> {unlinkedNote(badge.filterKey)}
+                                </small>
+                              )}
                             </div>
                           </td>
                           <td data-label="Status" className="cs-status">{statusCell(job, badge)}</td>
@@ -1197,7 +1263,7 @@ function ContentStudio({ platformScope = false }) {
 
             <QuirriControlledField
               label="Chapter title"
-              fieldType="academicLabel"
+              fieldType="subjectName"
               name="chapter_title"
               id="content-chapter-title"
               value={chapterTitle}
@@ -1219,8 +1285,8 @@ function ContentStudio({ platformScope = false }) {
                 <b>Link to the academic structure</b>
                 <small>
                   {programs.length
-                    ? 'Optional. Tag this upload to a programme chapter so progress rolls up by subject.'
-                    : 'No programmes in this department yet. Add them under Academic structure to tag uploads to chapters.'}
+                    ? 'Required. Select the programme, semester, subject, and chapter this content belongs to.'
+                    : 'No programmes in this department yet. Add them under Academic structure before uploading content.'}
                 </small>
               </div>
               {programs.length ? (
@@ -1230,8 +1296,8 @@ function ContentStudio({ platformScope = false }) {
                     label="Programme"
                     value={programId}
                     onChange={(e) => { setProgramId(e.target.value); resetChapterLink(1); }}
-                    placeholder="Not linked"
-                    options={[{ value: '', label: 'Not linked' }, ...programs.map((p) => ({ value: p.id, label: p.code ? `${p.name} (${p.code})` : p.name }))]}
+                    placeholder="Select programme"
+                    options={programs.map((p) => ({ value: p.id, label: p.code ? `${p.name} (${p.code})` : p.name }))}
                   />
                   <QuirriSelect
                     id="content-semester"
@@ -1247,8 +1313,14 @@ function ContentStudio({ platformScope = false }) {
                     label="Subject"
                     value={subjectId}
                     onChange={(e) => { setSubjectId(e.target.value); resetChapterLink(3); }}
-                    placeholder={!semesterId ? 'Select a semester first' : subjects.length ? 'Select subject' : 'No subjects in this semester'}
-                    disabled={!semesterId || !subjects.length}
+                    placeholder={
+                      !semesterId ? 'Select a semester first'
+                        : subjectLoading ? 'Loading subjects…'
+                        : subjectError ? 'Could not load subjects'
+                        : subjects.length ? 'Select subject'
+                        : 'No subjects in this semester'
+                    }
+                    disabled={subjectDisabled}
                     options={subjects.map((s) => ({ value: s.id, label: s.code ? `${s.name} (${s.code})` : s.name }))}
                   />
                   <QuirriSelect
@@ -1264,8 +1336,14 @@ function ContentStudio({ platformScope = false }) {
                         setChapterError('');
                       }
                     }}
-                    placeholder={!subjectId ? 'Select a subject first' : chapters.length ? 'Select chapter' : 'No chapters in this subject'}
-                    disabled={!subjectId || !chapters.length}
+                    placeholder={
+                      !subjectId ? 'Select a subject first'
+                        : chapterLoading ? 'Loading chapters…'
+                        : chaptersLoadError ? 'Could not load chapters'
+                        : chapters.length ? 'Select chapter'
+                        : 'No chapters in this subject'
+                    }
+                    disabled={chapterDisabled}
                     options={chapters.map((c) => ({ value: c.id, label: `${c.position}. ${c.title}` }))}
                   />
                 </div>
@@ -1318,11 +1396,11 @@ function ContentStudio({ platformScope = false }) {
               onClick={handleUpload}
               aria-label="Upload and generate"
               onMouseEnter={(e) => {
-                if (!canSubmit) show(e, 'Select a department, chapter title, and valid documents first', 'top');
+                if (!canSubmit) show(e, 'Select a department, link the chapter to the academic structure, and add valid documents first', 'top');
               }}
               onMouseLeave={hide}
               onFocus={(e) => {
-                if (!canSubmit) show(e, 'Select a department, chapter title, and valid documents first', 'top');
+                if (!canSubmit) show(e, 'Select a department, link the chapter to the academic structure, and add valid documents first', 'top');
               }}
               onBlur={hide}
             >
@@ -1376,7 +1454,7 @@ function ContentStudio({ platformScope = false }) {
                         <div className="pm-person">
                           <span className="ad-file-ic" aria-hidden="true"><Icon name="doc" size={16} /></span>
                           <div>
-                            <b>{chapterName(item)}</b>
+                            <b><BreakText>{chapterName(item)}</BreakText></b>
                             <small>{item.changes_requested_by ? `From ${item.changes_requested_by}` : (item.source_filename || '')}</small>
                             {item.change_note ? <small className="ad-feedback-note">“{item.change_note}”</small> : null}
                           </div>
@@ -1474,7 +1552,7 @@ function ContentStudio({ platformScope = false }) {
                 disabled={Boolean(unpublishingId)}
                 onClick={() => confirmUnpublish && unpublishJob(confirmUnpublish)}
               >
-                <Icon name="back" size={16} /> {unpublishingId ? 'Unpublishingâ€¦' : 'Unpublish'}
+                <Icon name="back" size={16} /> {unpublishingId ? 'Unpublishing…' : 'Unpublish'}
               </button>
             </div>
           </>

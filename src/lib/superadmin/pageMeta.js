@@ -40,6 +40,10 @@ export const PAGE_META = {
     title: 'Platform health',
     subtitle: 'Status, pipeline and errors.',
   },
+  '/superadmin/audit': {
+    title: 'Audit trail',
+    subtitle: 'Who created, edited or deactivated universities, colleges, users and content.',
+  },
   '/superadmin/notifications': {
     title: 'Notifications',
     subtitle: 'Your alerts, rules, events and deliveries.',

@@ -27,12 +27,13 @@ export default function ForgotPasswordPage() {
       await authApi.forgotPassword(data.email);
       setSent(true);
     } catch (err) {
-      // Non-enumerating: still show success-shaped outcome for most failures
+      // D-32: the API answers 200 with the same body for known and unknown addresses (non-enumerating),
+      // so any error here is a real failure (rate limit, server, network). Never claim a link was sent.
       const status = err?.response?.status;
       if (status === 429) {
         toast.error(getApiErrorMessage(err, 'Too many requests. Try again shortly.'));
       } else {
-        setSent(true);
+        toast.error('We couldn\u2019t send the reset link. Check your connection and try again.');
       }
     } finally {
       setLoading(false);

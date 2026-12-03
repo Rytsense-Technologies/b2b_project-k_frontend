@@ -1,15 +1,16 @@
 'use client';
 
+import { applyApiFieldErrors } from '@/lib/api/errors';
 import { useEffect, useRef, useState } from 'react';
-import { useForm, Controller, useWatch } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { editResolver } from '@/lib/validation/editResolver';
 import toast from 'react-hot-toast';
 import { QuirriRHFField, QuirriCombobox, AssignedCodeField } from '@/components/superadmin/quirri-ui';
 import { Icon, FormDrawer, FormSection } from '@/components/shared/module-ui';
-import { departmentsApi, fetchData } from '@/lib/api/superadmin/modules';
+import { departmentsApi } from '@/lib/api/superadmin/modules';
 import { unwrap, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { tenantDepartmentCreateSchema, departmentUpdateSchema } from '@/lib/validation';
-import { nextCodeFromList, nextCodeFor } from '@/lib/ids/uniqueSeries';
 import { loadHodOptions } from './departmentModel';
 
 const EMPTY = { name: '', code: '', hod_user_id: '' };
@@ -25,13 +26,16 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
     control,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isDirty },
   } = useForm({
-    resolver: zodResolver(editing ? departmentUpdateSchema : tenantDepartmentCreateSchema),
+    // D-49: a saved name older than the name rules does not block editing the rest.
+    resolver: editing
+      ? editResolver(departmentUpdateSchema, () => ({ name: department?.name ?? '' }))
+      : zodResolver(tenantDepartmentCreateSchema),
     defaultValues: EMPTY,
     mode: 'onBlur',
   });
-  const assignedCode = useWatch({ control, name: 'code' });
   const [saving, setSaving] = useState(false);
   // Double-click guard: `saving` only disables the button after a re-render, and the async zod
   // check lets a second submit through first, which created the department twice.
@@ -49,21 +53,9 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
       });
       return undefined;
     }
-    let cancelled = false;
     reset(EMPTY);
-    (async () => {
-      let code = nextCodeFor('department', []);
-      try {
-        code = await nextCodeFromList('department', (page, pageSize) => (
-          fetchData(() => departmentsApi.list({ college_id: tenantId, page, pageSize }))
-        ));
-      } catch {
-        /* API still issues the next free DEP-0001 */
-      }
-      if (!cancelled) reset({ ...EMPTY, code });
-    })();
-    return () => { cancelled = true; };
-  }, [open, editing, department, reset, tenantId]);
+    return undefined;
+  }, [open, editing, department, reset]);
 
   useEffect(() => {
     if (!open || !editing) return undefined;
@@ -112,7 +104,9 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
         ...(saved && typeof saved === 'object' ? saved : {}),
       });
     } catch (err) {
-      toast.error(apiErrorMessage(err, editing ? 'Could not save the department' : 'Could not create the department'));
+      if (!applyApiFieldErrors(err, setError, { values })) {
+        toast.error(apiErrorMessage(err, editing ? 'Could not save the department' : 'Could not create the department'));
+      }
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -137,7 +131,7 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
             type="submit"
             form="department-form"
             className="sd-btn sd-btn--amber"
-            disabled={saving || (editing && !isDirty) || (!editing && !assignedCode)}
+            disabled={saving || (editing && !isDirty)}
           >
             <Icon name="tick" size={16} />
             {saving ? 'Saving…' : editing ? 'Save changes' : 'Create department'}
@@ -150,7 +144,7 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
           <QuirriRHFField
             control={control}
             name="name"
-            fieldType="academicLabel"
+            fieldType="departmentName"
             label="Department name"
             placeholder="e.g. Computer Science"
           />

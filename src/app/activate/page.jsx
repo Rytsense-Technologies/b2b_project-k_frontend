@@ -13,6 +13,8 @@ import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { getPostLoginPath } from '@/lib/auth/rbac';
 import ClientOnly from '@/components/shared/ClientOnly';
+import SwitchAccountDialog from '@/components/shared/SwitchAccountDialog';
+import { signedInEmail } from '@/lib/auth/signedInAccount';
 
 /**
  * Account activation (invite e-mail → {FRONTEND_URL}/activate?token=…).
@@ -62,6 +64,8 @@ function ActivateForm() {
   const searchParams = useSearchParams();
   const token = readActivationToken(searchParams);
   const [loading, setLoading] = useState(false);
+  // D-33: activating signs in, so ask before another signed-in account is replaced.
+  const [pending, setPending] = useState(null);
 
   const {
     register,
@@ -72,16 +76,26 @@ function ActivateForm() {
     mode: 'onBlur',
   });
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data, switching = false) => {
     if (!token) {
       toast.error('This activation link is missing or invalid. Ask your administrator to resend the invite.');
       return;
     }
     setLoading(true);
+    const current = switching ? '' : await signedInEmail();
+    if (current) {
+      setPending({ current, data });
+      setLoading(false);
+      return;
+    }
     try {
       const session = await authApi.activate(token, data.password);
       if (session?.user) {
         try { sessionStorage.setItem('pk_user', JSON.stringify(session.user)); } catch { /* private mode */ }
+        try {
+          const { publishSessionChange } = await import('@/lib/auth/sessionSync');
+          publishSessionChange('login', session.user?.id);
+        } catch { /* ignore */ }
       }
       toast.success('Your account is ready.');
       // Full navigation so the portal layout hydrates the new session from the cookies.
@@ -109,7 +123,7 @@ function ActivateForm() {
               </div>
             </div>
           ) : null}
-          <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <form method="post" onSubmit={handleSubmit((data) => onSubmit(data))} noValidate>
             <div className="field">
               <label htmlFor="password">Password</label>
               <PasswordInput
@@ -140,6 +154,15 @@ function ActivateForm() {
         </div>
         <p className="auth-foot">Access is by invitation from your administrator.</p>
       </div>
+      <SwitchAccountDialog
+        current={pending?.current}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          const { data } = pending;
+          setPending(null);
+          onSubmit(data, true);
+        }}
+      />
     </div>
   );
 }

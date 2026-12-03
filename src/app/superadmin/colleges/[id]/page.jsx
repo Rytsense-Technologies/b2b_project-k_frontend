@@ -3,7 +3,10 @@
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
+import QuirriModal from '@/components/superadmin/QuirriModal';
 import {
   ModulePage,
   RecordHero,
@@ -16,11 +19,13 @@ import {
   DangerZone,
   Icon,
   SectionState,
+  FormSection,
+  ConfirmNote,
   countLabel,
   initials,
 } from '@/components/shared/module-ui';
 import { MetricListCard, ModernDonut, ModernDonutCard, BandPill } from '@/components/shared/data-viz';
-import { QuirriSelect } from '@/components/superadmin/quirri-ui';
+import { QuirriSelect, QuirriRHFField } from '@/components/superadmin/quirri-ui';
 import {
   collegeStats, adminStatus, CollegeFormModal, StatusConfirm, EMPTY_FORM, NEAR_CAP_PCT,
 } from '@/components/superadmin/colleges/collegeParts';
@@ -28,34 +33,82 @@ import {
   collegesApi, universitiesApi, departmentsApi, reportsApi, fetchData,
 } from '@/lib/api/superadmin/modules';
 import { usersApi } from '@/lib/api/superadmin/users';
-import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
+import { asList, apiErrorMessage, applyApiFieldErrors } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { isUuid, notFoundError } from '@/lib/utils';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
+import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_RANGES, dashboardRange } from '@/lib/product/dashboardRange';
 import { formatCount, formatDate, formatIndianPhone, formatMinutes, formatPct } from '@/lib/superadmin/format';
 import { INDIA_COUNTRY } from '@/lib/india';
+import { collegeAdminSchema } from '@/lib/validation';
+
+function AddAdminModal({ collegeName, onClose, onSubmit }) {
+  const { control, handleSubmit, setError } = useForm({
+    resolver: zodResolver(collegeAdminSchema),
+    defaultValues: { name: '', email: '', mobile: '+91' },
+    mode: 'onBlur',
+  });
+  const [acting, setActing] = useState(false);
+  const save = handleSubmit(async (values) => {
+    setActing(true);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      // D-14: "already registered" belongs on the e-mail field.
+      if (!applyApiFieldErrors(err, setError, { values })) {
+        toast.error(apiErrorMessage(err, 'Could not invite administrator'));
+      }
+    } finally {
+      setActing(false);
+    }
+  });
+  return (
+    <QuirriModal
+      open
+      onClose={onClose}
+      title="Add college administrator"
+      crumb={collegeName}
+      footer={(
+        <>
+          <button type="button" className="sd-btn sd-btn--ghost" onClick={onClose}>Cancel</button>
+          <div className="right">
+            <button type="button" className="sd-btn sd-btn--amber" onClick={save} disabled={acting}>
+              <Icon name="send" size={16} /> {acting ? 'Inviting…' : 'Send invite'}
+            </button>
+          </div>
+        </>
+      )}
+    >
+      <form onSubmit={save} noValidate className="un-form sa-form">
+        <FormSection n={1} title="Administrator" sub="They set their own password from the activation link.">
+          <QuirriRHFField control={control} name="name" fieldType="personName" label="Full name" full />
+          <QuirriRHFField control={control} name="email" fieldType="email" label="Email address" placeholder="admin@college.edu" full />
+          <QuirriRHFField control={control} name="mobile" fieldType="phone" label="Mobile" placeholder="+91…" full />
+        </FormSection>
+      </form>
+    </QuirriModal>
+  );
+}
 
 const TAB_KEYS = ['overview', 'departments', 'admins', 'learning'];
 
-const RANGES = [
-  { value: 'last_7_days', label: 'Last 7 days' },
-  { value: 'last_30_days', label: 'Last 30 days' },
-  { value: 'last_90_days', label: 'Last 90 days' },
-  { value: 'this_semester', label: 'This semester' },
-  { value: 'all_time', label: 'All time' },
-];
+/** D-45: the college page opens on the last 7 days, like the dashboard. */
+const RANGES = DASHBOARD_RANGES;
 
 function CollegeView() {
   const { id } = useParams();
   const validId = isUuid(id);
   const [tab] = useTabParam(TAB_KEYS, 'overview');
-  const [url, setUrl] = useUrlState({ range: 'last_30_days' });
-  const range = RANGES.some((r) => r.value === url.range) ? url.range : 'last_30_days';
+  const [url, setUrl] = useUrlState({ range: DASHBOARD_DEFAULT_RANGE });
+  const range = dashboardRange(url.range);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(null);
+  const [addAdminOpen, setAddAdminOpen] = useState(false);
+  const [removingAdminId, setRemovingAdminId] = useState(null);
+  const [confirmRemoveAdmin, setConfirmRemoveAdmin] = useState(null);
 
   const { data: college, loading, error, reload } = useAsyncResource(
     () => (validId ? fetchData(() => collegesApi.get(id)) : Promise.reject(notFoundError())),
@@ -101,6 +154,49 @@ function CollegeView() {
       toast.error(apiErrorMessage(err, 'Could not resend the invite'));
     } finally {
       setResendingEmail(null);
+    }
+  };
+
+  const handleAddAdmin = async (values) => {
+    await collegesApi.addAdmin(id, {
+      name: values.name,
+      email: values.email,
+      mobile: values.mobile || undefined,
+    });
+    toast.success('Administrator invited');
+    setAddAdminOpen(false);
+    reload().catch(() => {});
+  };
+
+  const handleReactivateAdmin = async (admin) => {
+    setRemovingAdminId(admin.id);
+    try {
+      await usersApi.reactivate(admin.id);
+      toast.success('Administrator reactivated');
+      reload().catch(() => {});
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not reactivate administrator'));
+    } finally {
+      setRemovingAdminId(null);
+    }
+  };
+
+  const handleRemoveAdmin = async () => {
+    if (!confirmRemoveAdmin?.id) return;
+    setRemovingAdminId(confirmRemoveAdmin.id);
+    try {
+      await collegesApi.removeAdmin(id, confirmRemoveAdmin.id);
+      toast.success(
+        String(confirmRemoveAdmin.status || '').includes('pending')
+          ? 'Invite cancelled'
+          : 'Administrator removed',
+      );
+      setConfirmRemoveAdmin(null);
+      await reload();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not remove administrator'));
+    } finally {
+      setRemovingAdminId(null);
     }
   };
 
@@ -337,12 +433,18 @@ function CollegeView() {
         <Panel
           title="College administrators"
           bodyClassName={null}
+          action={(
+            <button type="button" className="sd-btn sd-btn--amber sd-btn--sm" onClick={() => setAddAdminOpen(true)}>
+              <Icon name="plus" size={14} /> Add administrator
+            </button>
+          )}
         >
           {admins.length ? (
             <ul className="sa-people">
               {admins.map((a) => {
                 const st = adminStatus(a.status);
                 const pending = String(a.status || '').includes('pending');
+                const deactivated = String(a.status || '').includes('deactiv');
                 return (
                   <li key={a.id || a.email}>
                     <span className="co-avatar" aria-hidden="true">{initials(a.name || a.email)}</span>
@@ -359,6 +461,26 @@ function CollegeView() {
                         disabled={resendingEmail === a.email}
                       >
                         <Icon name="send" size={14} /> {resendingEmail === a.email ? 'Sending…' : 'Resend invite'}
+                      </button>
+                    ) : null}
+                    {!deactivated && a.id ? (
+                      <button
+                        type="button"
+                        className="sd-btn sd-btn--danger sd-btn--sm"
+                        onClick={() => setConfirmRemoveAdmin(a)}
+                        disabled={removingAdminId === a.id}
+                      >
+                        {pending ? 'Cancel invite' : 'Remove'}
+                      </button>
+                    ) : null}
+                    {deactivated && a.id ? (
+                      <button
+                        type="button"
+                        className="sd-btn sd-btn--ghost sd-btn--sm"
+                        onClick={() => handleReactivateAdmin(a)}
+                        disabled={removingAdminId === a.id}
+                      >
+                        <Icon name="refresh" size={14} /> Reactivate
                       </button>
                     ) : null}
                   </li>
@@ -389,6 +511,44 @@ function CollegeView() {
         onCancel={() => setConfirmOpen(false)}
         onConfirm={handleToggle}
       />
+
+      {addAdminOpen ? (
+        <AddAdminModal
+          collegeName={college.name}
+          onClose={() => setAddAdminOpen(false)}
+          onSubmit={handleAddAdmin}
+        />
+      ) : null}
+
+      {confirmRemoveAdmin ? (
+        <QuirriModal
+          open
+          onClose={() => !removingAdminId && setConfirmRemoveAdmin(null)}
+          title={String(confirmRemoveAdmin.status || '').includes('pending') ? 'Cancel invite?' : 'Remove administrator?'}
+          crumb={[confirmRemoveAdmin.name, confirmRemoveAdmin.email].filter(Boolean).join(' · ')}
+          footer={(
+            <>
+              <button type="button" className="sd-btn sd-btn--ghost" onClick={() => setConfirmRemoveAdmin(null)} disabled={Boolean(removingAdminId)}>Cancel</button>
+              <div className="right">
+                <button
+                  type="button"
+                  className="sd-btn un-btn-danger"
+                  onClick={handleRemoveAdmin}
+                  disabled={Boolean(removingAdminId)}
+                >
+                  {removingAdminId ? 'Removing…' : (String(confirmRemoveAdmin.status || '').includes('pending') ? 'Cancel invite' : 'Remove')}
+                </button>
+              </div>
+            </>
+          )}
+        >
+          <ConfirmNote danger title="Invite a replacement first if this is the only admin.">
+            {String(confirmRemoveAdmin.status || '').includes('pending')
+              ? 'The activation link stops working and the email can be invited again.'
+              : 'They can no longer sign in as a college administrator. Their account is kept as deactivated.'}
+          </ConfirmNote>
+        </QuirriModal>
+      ) : null}
 
       {editOpen ? (
         <CollegeFormModal

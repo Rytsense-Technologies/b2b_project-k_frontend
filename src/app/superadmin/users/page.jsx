@@ -7,7 +7,9 @@ import toast from 'react-hot-toast';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import StudentPlacementFields from '@/components/shared/StudentPlacementFields';
 import StudentPlacementModal from '@/components/shared/StudentPlacementModal';
-import { QuirriRHFField, QuirriSelect } from '@/components/superadmin/quirri-ui';
+import TeachingLoadFields from '@/components/shared/TeachingLoadFields';
+import HodReplaceConfirm from '@/components/shared/HodReplaceConfirm';
+import { QuirriRHFField, QuirriSelect, QuirriCombobox } from '@/components/superadmin/quirri-ui';
 import {
   ModulePage,
   ModuleHead,
@@ -33,14 +35,17 @@ import { useUrlState, useTabParam } from '@/hooks/useUrlState';
 import { useDebouncedUrlSearch, pageParam } from '@/lib/superadmin/listState';
 import { usersApi } from '@/lib/api/superadmin/users';
 import { collegesApi, departmentsApi, fetchData } from '@/lib/api/superadmin/modules';
-import { unwrap, asList, apiErrorMessage } from '@/lib/api/superadmin/http';
+import { unwrap, asList, apiErrorMessage, applyApiFieldErrors } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { ROLES } from '@/lib/permissions';
-import { platformUserCreateSchema } from '@/lib/validation';
+import { platformUserCreateSchema, platformUserProfileSchema } from '@/lib/validation';
+import { editResolver, onlyTouched } from '@/lib/validation/editResolver';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTime, formatIndianPhone, collegeOptionLabel } from '@/lib/superadmin/format';
+import BreakText from '@/components/shared/BreakText';
+import { profileSavedMessage, requestedEmailOf, requestedEmailLine } from '@/lib/auth/emailChange';
 
 const ROLE_OPTIONS = [
   { value: '', label: 'All roles' },
@@ -66,7 +71,8 @@ const EMPTY_USER = {
   first_name: '',
   last_name: '',
   email: '',
-  phone_number: '',
+  // India-only: pre-fill the country code so users type their 10-digit number directly.
+  phone_number: '+91',
   role: ROLES.COLLEGE_ADMIN,
   college_id: '',
   department: '',
@@ -75,8 +81,11 @@ const EMPTY_USER = {
   semester_id: '',
   course_duration_years: '',
   year_of_study: '',
+  programme_id: '',
   assigned_years: '',
   assigned_semesters: '',
+  load_programmes: [],
+  replace_hod: false,
 };
 
 const STATUS_TONE = { green: 'good', amber: 'low', off: 'off', red: 'err' };
@@ -167,6 +176,7 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
     control,
     handleSubmit,
     setValue,
+    setError,
     clearErrors,
     formState: { errors, submitCount },
   } = useForm({
@@ -181,6 +191,7 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
   const selectedRole = useWatch({ control, name: 'role' });
   const isStudent = selectedRole === ROLES.STUDENT;
   const isTeaching = selectedRole === ROLES.FACULTY || selectedRole === ROLES.HOD;
+  const isHod = selectedRole === ROLES.HOD;
   const needsDept = isStudent || isTeaching;
   const collegeId = useWatch({ control, name: 'college_id' });
   const selectedDepartmentId = useWatch({ control, name: 'department_id' });
@@ -204,10 +215,18 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
     [deptData],
   );
   useEffect(() => { setValue('department_id', ''); }, [collegeId, setValue]);
+  // D-07: the chosen department may already have a head.
+  const pickedDept = isHod ? departments.find((d) => d.id === selectedDepartmentId) : null;
+  const replaceHod = useWatch({ control, name: 'replace_hod' });
+  useEffect(() => { setValue('replace_hod', false); }, [selectedDepartmentId, selectedRole, setValue]);
   // Switching role hides fields whose errors would otherwise keep the summary line up.
   useEffect(() => { clearErrors(); }, [selectedRole, clearErrors]);
 
   const onCreate = handleSubmit(async (values) => {
+    if (pickedDept?.hod_name && !values.replace_hod) {
+      setError('department_id', { type: 'head', message: `${pickedDept.hod_name} already heads this department. Tick the box to replace them, or choose another department.` });
+      return;
+    }
     setActing(true);
     try {
       await usersApi.createUser({
@@ -216,19 +235,28 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
         department: needsDept
           ? (departments.find((d) => d.id === values.department_id)?.name || undefined)
           : undefined,
+        // Zod phoneField yields "+91XXXXXXXXXX" or ""; never send a bare "+91".
         phone_number: values.phone_number || undefined,
-        course_duration_years: isStudent ? (values.course_duration_years ?? undefined) : undefined,
         year_of_study: isStudent ? (values.year_of_study ?? undefined) : undefined,
         program_id: isStudent ? (values.program_id || undefined) : undefined,
         semester_id: isStudent ? (values.semester_id || undefined) : undefined,
+        // Students + teaching (D-06 programme duration cap for load).
+        course_duration_years: (isStudent || isTeaching)
+          ? (values.course_duration_years || undefined)
+          : undefined,
         assigned_years: isTeaching ? (values.assigned_years || undefined) : undefined,
         assigned_semesters: isTeaching ? (values.assigned_semesters || undefined) : undefined,
       });
-      toast.success('User created — activation link sent');
+      toast.success(
+        values.role === ROLES.HOD
+          ? 'HOD created — department assigned and activation link sent'
+          : 'User created — activation link sent',
+      );
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Failed to create user'));
+      // D-14: "already registered" belongs on the e-mail field.
+      if (!applyApiFieldErrors(err, setError, { values })) toast.error(apiErrorMessage(err, 'Failed to create user'));
     } finally {
       setActing(false);
     }
@@ -341,15 +369,27 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
                       : deptLoading ? 'Loading departments…'
                         : departments.length ? 'Select department' : 'No departments yet'
                   }
-                  hint={collegeId && !deptLoading && !departments.length
-                    ? 'Optional. Add departments to this institution on the Departments page.'
-                    : 'Optional. Scopes the person to one department.'}
+                  hint={
+                    collegeId && !deptLoading && !departments.length
+                      ? 'Add departments to this institution on the Departments page.'
+                      : isHod
+                        ? 'Required for an HOD — they head this department.'
+                        : isStudent
+                          ? 'Required for a student.'
+                          : 'Optional. Scopes the person to one department.'
+                  }
                   error={fieldState.error?.message}
                   options={departments.map((d) => ({ value: d.id, label: d.code ? `${d.name} (${d.code})` : d.name }))}
                 />
               )}
             />
           ) : null}
+          <HodReplaceConfirm
+            headName={pickedDept?.hod_name}
+            departmentName={pickedDept?.name}
+            checked={replaceHod}
+            onChange={(v) => { setValue('replace_hod', v); if (v) clearErrors('department_id'); }}
+          />
         </FormSection>
 
         {isStudent ? (
@@ -388,25 +428,13 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
         ) : null}
 
         {isTeaching ? (
-          <FormSection n={3} title="Teaching load" sub="Optional. Years and semesters this person teaches.">
-            <div className="grid2">
-              <QuirriRHFField
-                control={control}
-                name="assigned_years"
-                fieldType="search"
-                label="Assigned years"
-                placeholder="e.g. 1, 2, 3"
-                hint="Optional — comma-separated year numbers (1–8)."
-              />
-              <QuirriRHFField
-                control={control}
-                name="assigned_semesters"
-                fieldType="search"
-                label="Assigned semesters"
-                placeholder="e.g. 5, 6"
-                hint="Optional — comma-separated semester numbers (1–16)."
-              />
-            </div>
+          <FormSection n={3} title="Teaching load" sub="Optional. Years and semesters this person teaches — capped by the selected programme.">
+            <TeachingLoadFields
+              control={control}
+              setValue={setValue}
+              departmentId={selectedDepartmentId}
+              idPrefix="create-teach"
+            />
           </FormSection>
         ) : null}
 
@@ -423,8 +451,196 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
   );
 }
 
+/* ------------------------------------------------------ edit profile (D-26) */
+function EditProfileModal({ user, isSelf, onClose, onSaved }) {
+  // D-26 (merged API): an active account's new address only takes effect once its owner confirms the code
+  // mailed to it (Settings); a never-activated one changes at once. A deactivated account is refused (409).
+  const emailLocked = isDeactivated(user);
+  const isTeaching = user.role === ROLES.FACULTY || user.role === ROLES.HOD;
+  const isHod = user.role === ROLES.HOD;
+  const needsDept = isTeaching || user.role === ROLES.STUDENT;
+  const collegeId = user.tenant_id || user.college_id || '';
+  const [loaded] = useState(() => ({
+      first_name: user.first_name || '',
+      last_name: user.last_name || '',
+      last_name_optional: !user.last_name,
+      email: user.email || '',
+      load_programmes: [],
+      replace_hod: false,
+      phone_number: formatIndianPhone(user.phone_number || user.phone) || '+91',
+      department_id: user.department_id ? String(user.department_id) : '',
+      programme_id: '',
+      course_duration_years: user.course_duration_years ? String(user.course_duration_years) : '',
+      assigned_years: Array.isArray(user.assigned_years) ? user.assigned_years.join(', ') : '',
+      assigned_semesters: Array.isArray(user.assigned_semesters) ? user.assigned_semesters.join(', ') : '',
+      role: user.role,
+  }));
+  const {
+    control,
+    handleSubmit,
+    getValues,
+    setValue,
+    setError,
+    clearErrors,
+    formState: { errors, submitCount },
+  } = useForm({
+    resolver: editResolver(platformUserProfileSchema, () => loaded),
+    defaultValues: loaded,
+    mode: 'onBlur',
+  });
+  const [acting, setActing] = useState(false);
+  const selectedDepartmentId = useWatch({ control, name: 'department_id' });
+
+  const { data: deptData, loading: deptLoading } = useAsyncResource(
+    () => (needsDept && collegeId
+      ? fetchAllPages((p) => fetchData(() => departmentsApi.list({ college_id: collegeId, ...p })))
+      : Promise.resolve(null)),
+    [needsDept, collegeId],
+    { lookup: 'departments' },
+  );
+  const departments = useMemo(
+    // Their own department stays in the list when it was archived since, so the form can be saved.
+    () => asList(deptData, []).filter((d) => d.is_active !== false || String(d.id) === String(user.department_id)),
+    [deptData, user.department_id],
+  );
+  // D-07: moving an HOD into a department that already has a head.
+  const pickedDept = isHod && selectedDepartmentId !== String(user.department_id || '')
+    ? departments.find((d) => d.id === selectedDepartmentId) : null;
+  const headName = pickedDept && String(pickedDept.hod_user_id) !== String(user.id) ? pickedDept.hod_name : null;
+  const replaceHod = useWatch({ control, name: 'replace_hod' });
+  useEffect(() => { setValue('replace_hod', false); }, [selectedDepartmentId, setValue]);
+
+  const onSave = handleSubmit(async (values) => {
+    if (headName && !values.replace_hod) {
+      setError('department_id', { type: 'head', message: `${headName} already heads this department. Tick the box to replace them, or choose another department.` });
+      return;
+    }
+    setActing(true);
+    try {
+      const sentEmail = !emailLocked && values.email !== String(user.email || '').toLowerCase() ? values.email : undefined;
+      const res = unwrap(await usersApi.updateUser(user.id, onlyTouched({
+        first_name: values.first_name,
+        ...(values.last_name ? { last_name: values.last_name } : {}),
+        email: sentEmail,
+        replace_hod: values.replace_hod,
+        phone_number: values.phone_number || null,
+        department_id: needsDept ? (values.department_id || null) : undefined,
+        // Programme duration is UI-only for teaching load caps (D-06); not stored on staff.
+        assigned_years: isTeaching ? (values.assigned_years || null) : undefined,
+        assigned_semesters: isTeaching ? (values.assigned_semesters || null) : undefined,
+      }, getValues(), loaded, ['first_name', 'last_name', 'phone_number', 'department_id', 'assigned_years', 'assigned_semesters'])));
+      const requested = requestedEmailOf(res);
+      toast.success(profileSavedMessage(res, { sentEmail: requested ? undefined : sentEmail, name: displayName(user) }));
+      onSaved({ requestedEmail: requested });
+      onClose();
+    } catch (err) {
+      if (!applyApiFieldErrors(err, setError, { values })) toast.error(apiErrorMessage(err, 'Failed to update profile'));
+    } finally {
+      setActing(false);
+    }
+  });
+
+  return (
+    <QuirriModal
+      open
+      onClose={onClose}
+      title="Edit profile"
+      crumb={[displayName(user), user.email].filter(Boolean).join(' · ')}
+      wide
+      footer={(
+        <>
+          <button type="button" className="sd-btn sd-btn--ghost" onClick={onClose}>Cancel</button>
+          <div className="right">
+            <button type="button" className="sd-btn sd-btn--amber" onClick={onSave} disabled={acting}>
+              <Icon name="tick" size={16} /> {acting ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </>
+      )}
+    >
+      <form onSubmit={onSave} noValidate className="un-form sa-form">
+        <FormSection n={1} title="Person" sub="Name and contact details.">
+          <div className="grid2">
+            <QuirriRHFField control={control} name="first_name" fieldType="personName" label="First name" />
+            <QuirriRHFField control={control} name="last_name" fieldType="personName" label="Last name" />
+          </div>
+          <div className="grid2">
+            <QuirriRHFField
+              control={control}
+              name="email"
+              fieldType="email"
+              label="Email address"
+              disabled={emailLocked}
+              hint={emailLocked
+                ? 'Reactivate this account before changing its email.'
+                : isPending(user)
+                  ? 'Changing it sends a new invite and cancels the old one.'
+                  : isSelf
+                    ? 'We send a code to the new address. Confirm it in Settings; until then you sign in with the current one.'
+                    : 'We send a code to the new address. It changes only when they confirm it in their Settings.'}
+            />
+            <QuirriRHFField
+              control={control}
+              name="phone_number"
+              fieldType="phone"
+              label="Phone number"
+              placeholder="+91…"
+            />
+          </div>
+        </FormSection>
+        {needsDept ? (
+          <FormSection n={2} title="Department" sub={isHod ? 'An HOD must belong to the department they head.' : user.role === ROLES.STUDENT ? 'Required for a student.' : 'Optional placement.'}>
+            <Controller
+              control={control}
+              name="department_id"
+              render={({ field, fieldState }) => (
+                <QuirriCombobox
+                  id="edit-department"
+                  label="Department"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  name={field.name}
+                  disabled={deptLoading || !departments.length}
+                  placeholder={deptLoading ? 'Loading departments…' : 'Select department'}
+                  error={fieldState.error?.message}
+                  options={departments.map((d) => ({ value: d.id, label: d.code ? `${d.name} (${d.code})` : d.name }))}
+                  emptyMessage="No active departments"
+                />
+              )}
+            />
+            <HodReplaceConfirm
+              headName={headName}
+              departmentName={pickedDept?.name}
+              checked={replaceHod}
+              onChange={(v) => { setValue('replace_hod', v); if (v) clearErrors('department_id'); }}
+            />
+          </FormSection>
+        ) : null}
+        {isTeaching ? (
+          <FormSection n={3} title="Teaching load" sub="Years and semesters this person teaches.">
+            <TeachingLoadFields
+              control={control}
+              setValue={setValue}
+              departmentId={selectedDepartmentId}
+              idPrefix="edit-teach"
+            />
+          </FormSection>
+        ) : null}
+        {submitCount > 0 && Object.keys(errors).length > 0 ? (
+          <div className="hint field-error" role="alert">Check the highlighted fields and try again.</div>
+        ) : null}
+      </form>
+    </QuirriModal>
+  );
+}
+
 /* ------------------------------------------------------ status confirm */
-function StatusConfirm({ user, busy, onCancel, onConfirm }) {
+const isLastAdminRefusal = (err) => err?.response?.status === 409
+  && /last college administrator/i.test(String(err?.response?.data?.detail || ''));
+const LAST_ADMIN_TEXT = 'Nobody else can manage this college until another administrator activates their account. A pending invite does not count. Continue only to block this person at once.';
+
+function StatusConfirm({ user, busy, lastAdmin, onCancel, onConfirm }) {
   if (!user) return null;
   const deactivating = !isDeactivated(user);
   const name = displayName(user);
@@ -444,7 +660,7 @@ function StatusConfirm({ user, busy, onCancel, onConfirm }) {
               onClick={onConfirm}
               disabled={busy}
             >
-              {busy ? 'Updating…' : deactivating ? 'Deactivate' : 'Reactivate'}
+              {busy ? 'Updating…' : lastAdmin ? 'Deactivate anyway' : deactivating ? 'Deactivate' : 'Reactivate'}
             </button>
           </div>
         </>
@@ -458,12 +674,19 @@ function StatusConfirm({ user, busy, onCancel, onConfirm }) {
           ? `${name} can no longer sign in. Their records are kept and you can reactivate the account at any time.`
           : `${name} regains access with their existing role and institution.`}
       </ConfirmNote>
+      {lastAdmin ? (
+        <div role="alert" className="sa-gap-top">
+          <ConfirmNote danger icon="alert" title="This is the college’s last administrator.">
+            {LAST_ADMIN_TEXT}
+          </ConfirmNote>
+        </div>
+      ) : null}
     </QuirriModal>
   );
 }
 
 /* -------------------------------------------------------------- drawer */
-function UserDrawer({ user, isSelf, acting, onClose, onResend, onRevoke, onToggle, onChangeRole, onPlacement }) {
+function UserDrawer({ user, isSelf, requestedEmail, acting, onClose, onResend, onRevoke, onToggle, onChangeRole, onPlacement, onEditProfile }) {
   if (!user) return null;
   const name = displayName(user);
   const pending = isPending(user);
@@ -473,6 +696,9 @@ function UserDrawer({ user, isSelf, acting, onClose, onResend, onRevoke, onToggl
   if (pending) {
     footer = (
       <>
+        <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => onEditProfile(user)} disabled={acting}>
+          <Icon name="edit" size={16} /> Edit profile
+        </button>
         <button type="button" className="sd-btn sd-btn--danger sd-btn--sm" onClick={() => onRevoke(user)} disabled={acting || isSelf}>
           Cancel invite
         </button>
@@ -483,16 +709,28 @@ function UserDrawer({ user, isSelf, acting, onClose, onResend, onRevoke, onToggl
     );
   } else if (deactivated) {
     footer = (
-      <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" onClick={() => onToggle(user)} disabled={acting}>
-        <Icon name="refresh" size={16} /> Reactivate
-      </button>
+      <>
+        <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => onEditProfile(user)} disabled={acting}>
+          <Icon name="edit" size={16} /> Edit profile
+        </button>
+        <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" onClick={() => onToggle(user)} disabled={acting}>
+          <Icon name="refresh" size={16} /> Reactivate
+        </button>
+      </>
     );
   } else if (isSelf) {
-    // Own account: no role / deactivate actions (the API refuses both); the Access section says why.
-    footer = null;
+    // Own account: no role / deactivate actions (the API refuses both); profile edits are fine.
+    footer = (
+      <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => onEditProfile(user)} disabled={acting}>
+        <Icon name="edit" size={16} /> Edit profile
+      </button>
+    );
   } else {
     footer = (
       <>
+        <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => onEditProfile(user)} disabled={acting}>
+          <Icon name="edit" size={16} /> Edit profile
+        </button>
         <button type="button" className="sd-btn sd-btn--danger sd-btn--sm" onClick={() => onToggle(user)} disabled={acting}>
           Deactivate
         </button>
@@ -532,10 +770,14 @@ function UserDrawer({ user, isSelf, acting, onClose, onResend, onRevoke, onToggl
         <InfoList
           items={[
             { label: 'Email', value: user.email, full: true },
+            ...(requestedEmail ? [{ label: 'New email', value: requestedEmailLine(requestedEmail), full: true }] : []),
             { label: 'Phone', value: formatIndianPhone(user.phone_number || user.phone) || null },
             { label: 'Role', value: roleLabel(user.role) },
             { label: 'Institution', value: institutionOf(user) },
-            { label: 'Department', value: user.department || user.department_name },
+            // D-55: Super Admins and College Admins have no department, so the row is not shown for them.
+            ...([ROLES.HOD, ROLES.FACULTY, ROLES.STUDENT].includes(user.role) ? [
+              { label: 'Department', value: user.department_name || user.department },
+            ] : []),
             ...(user.role === ROLES.STUDENT ? [
               { label: 'Programme', value: user.program_name || 'Not set' },
               { label: 'Semester', value: user.semester_name || 'Not set' },
@@ -612,8 +854,15 @@ function UsersView() {
   const page = pageParam(url.page);
   const [search, setSearch] = useDebouncedUrlSearch(url.q, (q) => setUrl({ q, page: '1' }));
   const [createOpen, setCreateOpen] = useState(false);
+  const [editUser, setEditUser] = useState(null);
+  // D-26: requests made in this visit (the user detail does not report a waiting address).
+  const [requestedEmails, setRequestedEmails] = useState({});
   const [roleModal, setRoleModal] = useState(null);
   const [newRole, setNewRole] = useState('');
+  // D-07: the API says who heads the department; saving again then replaces them.
+  const [roleConflict, setRoleConflict] = useState('');
+  const [roleConfirmed, setRoleConfirmed] = useState({ replaceHod: false, confirmLastAdmin: false });
+  const [lastAdmin, setLastAdmin] = useState(false);
   const [acting, setActing] = useState(false);
   const [drawerUser, setDrawerUser] = useState(null);
   const [placementUser, setPlacementUser] = useState(null);
@@ -701,6 +950,7 @@ function UsersView() {
     return institutionOf(u) || <span className="sa-muted">Platform</span>;
   };
 
+  /** Resolves false when the dialog must stay open for a second confirmation. */
   const handleToggleStatus = async (user) => {
     setActing(true);
     try {
@@ -708,11 +958,15 @@ function UsersView() {
         await usersApi.reactivate(user.id);
         toast.success('User reactivated');
       } else {
-        await usersApi.deactivate(user.id);
+        await usersApi.deactivate(user.id, { confirmLastAdmin: lastAdmin });
         toast.success('User deactivated');
       }
       await refresh();
     } catch (err) {
+      if (isLastAdminRefusal(err)) {
+        setLastAdmin(true);
+        return false;
+      }
       toast.error(apiErrorMessage(err, 'Failed to update status'));
     } finally {
       setActing(false);
@@ -736,13 +990,14 @@ function UsersView() {
     if (!user) return;
     setActing(true);
     try {
-      await usersApi.revokeInvite(user.id);
+      await usersApi.revokeInvite(user.id, { confirmLastAdmin: lastAdmin });
       toast.success(`Invite for ${user.email} cancelled`);
       setRevokeUser(null);
       setDrawerUser(null);
       await refresh();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not cancel the invite'));
+      if (isLastAdminRefusal(err)) setLastAdmin(true);
+      else toast.error(apiErrorMessage(err, 'Could not cancel the invite'));
     } finally {
       setActing(false);
     }
@@ -751,6 +1006,8 @@ function UsersView() {
   const openRoleChange = (user) => {
     setDrawerUser(null);
     setRoleModal(user);
+    setRoleConflict('');
+    setRoleConfirmed({ replaceHod: false, confirmLastAdmin: false });
     setNewRole(user.role || '');
   };
 
@@ -758,12 +1015,19 @@ function UsersView() {
     if (!roleModal?.id || !newRole) return;
     setActing(true);
     try {
-      await usersApi.updateUserRole(roleModal.id, newRole);
+      await usersApi.updateUserRole(roleModal.id, newRole, roleConfirmed);
       toast.success('Role updated');
       setRoleModal(null);
       await refresh();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Failed to update role'));
+      const message = apiErrorMessage(err, 'Failed to update role');
+      if (isLastAdminRefusal(err)) {
+        setRoleConfirmed((c) => ({ ...c, confirmLastAdmin: true }));
+        setRoleConflict(LAST_ADMIN_TEXT);
+      } else if (err?.response?.status === 409 && /already heads/.test(message)) {
+        setRoleConfirmed((c) => ({ ...c, replaceHod: true }));
+        setRoleConflict(message);
+      } else toast.error(message);
     } finally {
       setActing(false);
     }
@@ -772,12 +1036,16 @@ function UsersView() {
   const closeDrawer = useCallback(() => setDrawerUser(null), []);
   const askToggle = (user) => {
     setDrawerUser(null);
+    setLastAdmin(false);
     setConfirmUser(user);
+  };
+  const askRevoke = (user) => {
+    setLastAdmin(false);
+    setRevokeUser(user);
   };
   const confirmToggle = async () => {
     if (!confirmUser) return;
-    await handleToggleStatus(confirmUser);
-    setConfirmUser(null);
+    if ((await handleToggleStatus(confirmUser)) !== false) setConfirmUser(null);
   };
 
   const menuItems = (user) => {
@@ -786,8 +1054,9 @@ function UsersView() {
     const self = isSelf(user);
     return [
       { label: 'View details', icon: 'eye', onClick: () => setDrawerUser(user) },
+      { label: 'Edit profile', icon: 'edit', disabled: acting, onClick: () => setEditUser(user) },
       pending ? { label: 'Resend invite', icon: 'send', disabled: acting, onClick: () => handleResend(user) } : null,
-      pending && !self ? { label: 'Cancel invite', icon: 'x', danger: true, disabled: acting, onClick: () => setRevokeUser(user) } : null,
+      pending && !self ? { label: 'Cancel invite', icon: 'x', danger: true, disabled: acting, onClick: () => askRevoke(user) } : null,
       !pending && !deactivated && !self ? { label: 'Change role', icon: 'shield', disabled: acting, onClick: () => openRoleChange(user) } : null,
       user.role === ROLES.STUDENT && !deactivated && user.department_id
         ? { label: 'Set programme', icon: 'tree', disabled: acting, onClick: () => setPlacementUser(user) } : null,
@@ -829,9 +1098,11 @@ function UsersView() {
       <TipLayer />
       <ModuleHead
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={() => setCreateOpen(true)}>
             <Icon name="userPlus" size={16} /> Create user
           </button>
+          </>
         )}
       />
 
@@ -863,7 +1134,7 @@ function UsersView() {
 
         <Panel
           title={tabTitle}
-          sub={data ? `${countLabel(total)} ${total === 1 ? 'person' : 'people'}${filtersOn ? ' match these filters' : ''}` : null}
+          sub={data ? `${countLabel(total)} ${total === 1 ? 'person' : 'people'}${filtersOn ? (total === 1 ? ' matches these filters' : ' match these filters') : ''}` : null}
           bodyClassName={null}
           toolbar={(
             <>
@@ -911,9 +1182,17 @@ function UsersView() {
                   options={STATUS_FILTERS}
                   value={url.status}
                   onChange={(v) => setUrl({ status: v, page: '1' })}
+                  trailing={filtersOn ? (
+                    <button
+                      type="button"
+                      className="sd-btn sd-btn--ghost sd-btn--sm"
+                      onClick={() => setUrl({ q: '', role: '', institution: '', department: '', status: '', page: '1' })}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
                 />
-              ) : null}
-              {filtersOn ? (
+              ) : filtersOn ? (
                 <button
                   type="button"
                   className="sd-btn sd-btn--ghost sd-btn--sm"
@@ -983,7 +1262,7 @@ function UsersView() {
                             <span className={`pm-av${isDeactivated(user) ? ' sa-av--muted' : ''}`}>{initials(name)}</span>
                             <span>
                               <b>{name}{isSelf(user) ? <span className="sp-pill sa-self-pill sa-you">You</span> : null}</b>
-                              <small>{user.email}</small>
+                              <small><BreakText>{user.email}</BreakText></small>
                             </span>
                           </button>
                         </td>
@@ -1018,14 +1297,28 @@ function UsersView() {
       <UserDrawer
         user={drawerUser}
         isSelf={isSelf(drawerUser)}
+        requestedEmail={drawerUser ? requestedEmails[drawerUser.id] : null}
         acting={acting}
         onClose={closeDrawer}
         onResend={handleResend}
-        onRevoke={(u) => setRevokeUser(u)}
+        onRevoke={askRevoke}
         onToggle={askToggle}
         onChangeRole={openRoleChange}
         onPlacement={(u) => { setDrawerUser(null); setPlacementUser(u); }}
+        onEditProfile={(u) => { setDrawerUser(null); setEditUser(u); }}
       />
+
+      {editUser ? (
+        <EditProfileModal
+          user={editUser}
+          isSelf={isSelf(editUser)}
+          onClose={() => setEditUser(null)}
+          onSaved={({ requestedEmail } = {}) => {
+            if (requestedEmail) setRequestedEmails((m) => ({ ...m, [editUser.id]: requestedEmail }));
+            setEditUser(null); reload(); reloadCounts();
+          }}
+        />
+      ) : null}
 
       <QuirriModal
         open={Boolean(revokeUser)}
@@ -1037,7 +1330,7 @@ function UsersView() {
             <button type="button" className="sd-btn sd-btn--ghost" onClick={() => setRevokeUser(null)} disabled={acting}>Keep invite</button>
             <div className="right">
               <button type="button" className="sd-btn un-btn-danger" onClick={confirmRevoke} disabled={acting}>
-                {acting ? 'Cancelling…' : 'Cancel invite'}
+                {acting ? 'Cancelling…' : lastAdmin ? 'Cancel invite anyway' : 'Cancel invite'}
               </button>
             </div>
           </>
@@ -1046,6 +1339,11 @@ function UsersView() {
         <ConfirmNote danger title="Their activation link stops working.">
           This person never signed in, so nothing else is lost. You can invite the same email again later.
         </ConfirmNote>
+        {lastAdmin ? (
+          <div role="alert" className="sa-gap-top">
+            <ConfirmNote danger icon="alert" title="This is the college’s last administrator.">{LAST_ADMIN_TEXT}</ConfirmNote>
+          </div>
+        ) : null}
       </QuirriModal>
 
       {placementUser ? (
@@ -1059,6 +1357,7 @@ function UsersView() {
       <StatusConfirm
         user={confirmUser}
         busy={Boolean(confirmUser) && acting}
+        lastAdmin={lastAdmin}
         onCancel={() => setConfirmUser(null)}
         onConfirm={confirmToggle}
       />
@@ -1085,7 +1384,7 @@ function UsersView() {
             <div className="right">
               <button type="button" className="sd-btn sd-btn--amber" onClick={handleRoleSave} disabled={acting}>
                 <Icon name="tick" size={16} />
-                {acting ? 'Saving…' : 'Save role'}
+                {acting ? 'Saving…' : roleConflict ? (roleConfirmed.replaceHod ? 'Replace and save' : 'Change anyway') : 'Save role'}
               </button>
             </div>
           </>
@@ -1104,9 +1403,14 @@ function UsersView() {
               id="change-role"
               label="New role"
               value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
+              onChange={(e) => { setNewRole(e.target.value); setRoleConflict(''); setRoleConfirmed({ replaceHod: false, confirmLastAdmin: false }); }}
               options={CREATE_ROLES.map((opt) => ({ value: opt.value, label: opt.label }))}
             />
+            {roleConflict ? (
+              <div role="alert">
+                <ConfirmNote danger icon="alert" title={roleConfirmed.replaceHod ? 'This department already has a head.' : 'This is the college’s last administrator.'}>{roleConflict}</ConfirmNote>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </QuirriModal>

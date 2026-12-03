@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import QuirriLogo from '@/components/superadmin/QuirriLogo';
+import NavMore from '@/components/shared/NavMore';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { selectSidebarOpen, toggleSidebar } from '@/store/slices/uiSlice';
@@ -236,6 +237,7 @@ export default function CollegeAdminSidebar() {
           );
         })}
       </nav>
+      <NavMore />
 
       <div className="side-foot">
         <div

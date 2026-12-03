@@ -52,6 +52,10 @@ export const collegesApi = {
   update: (id, payload) => api.patch(`/colleges/${id}`, payload),
   deactivate: (id) => api.post(`/colleges/${id}/deactivate`),
   reactivate: (id) => api.post(`/colleges/${id}/reactivate`),
+  /** D-26: invite another college admin after create. */
+  addAdmin: (collegeId, payload) => api.post(`/colleges/${collegeId}/admins`, payload),
+  /** D-26: revoke pending invite or deactivate an active admin. */
+  removeAdmin: (collegeId, adminId) => api.delete(`/colleges/${collegeId}/admins/${adminId}`),
 };
 
 /**
@@ -139,6 +143,11 @@ export const settingsApi = {
       new_password: payload.new_password,
       confirm_password: payload.confirm_password,
     }),
+  /** D-26: GET /auth/me/email -> { email, pending_email, expires_at } (pending_email null when nothing waits). */
+  pendingEmail: () => api.get('/auth/me/email'),
+  /** D-26: POST /auth/me/email/confirm. Ends every session of the account, this one included. */
+  confirmEmail: ({ email, code, current_password: currentPassword }) =>
+    api.post('/auth/me/email/confirm', { email, code, current_password: currentPassword }),
   /**
    * POST /auth/logout — revokes this device's refresh token and clears the
    * auth cookies. Callers still clear local state (see useAuth().logout).
@@ -169,6 +178,32 @@ export const settingsApi = {
       .sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))
       .slice(0, 10);
   },
+};
+
+/**
+ * Live: /api/v1/audit-logs — Super Admin only (D-28).
+ * Rows are written on university/college/user/content mutations + login.
+ */
+export const auditLogsApi = {
+  list: (params = {}) =>
+    api.get(`/audit-logs?${buildParams({
+      search: params.search ?? params.q,
+      module: params.module,
+      college_id: params.college_id,
+      range: params.range,
+      page: params.page ?? 1,
+      page_size: params.page_size ?? params.pageSize ?? 25,
+    })}`),
+  export: (params = {}) =>
+    downloadBlob(
+      () => api.get(`/audit-logs/export?${buildParams({
+        search: params.search ?? params.q,
+        module: params.module,
+        college_id: params.college_id,
+        range: params.range,
+      })}`, { responseType: 'blob' }),
+      'audit_log.csv',
+    ),
 };
 
 /** Live: /api/v1/roles */

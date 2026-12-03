@@ -34,6 +34,17 @@
   top:0;
   z-index:5;
 }
+/* D-16: denser bar, and it only sticks where it leaves room to read: on laptops under 820px tall, tablets
+   and phones the top bar alone stays. Never a scroll box of its own (that hid filters behind a scrollbar). */
+.app.q-app-shell .content .pm-filterbar,
+.app.q-app-shell .content .pm-panel-tools.pm-filterbar{
+  padding:12px 16px;
+  gap:8px 12px;
+}
+@media (max-height:820px), (max-width:1023px){
+  .app.q-app-shell .content .pm-filterbar,
+  .app.q-app-shell .content .pm-panel-tools.pm-filterbar{position:static}
+}
 .app.q-app-shell .content .sp-table thead th,
 .app.q-app-shell .content table.sp-table > thead > tr > th,
 .app.q-app-shell .content .un-table thead th{
@@ -318,14 +329,17 @@
 .sd-kpi-v.is-focus{color:var(--accent-text)}
 .cs-seg-row{flex:1 1 100%;min-width:0}
 .cs-jobs td{vertical-align:top}
-/* The chapter name may break anywhere (long file names), which makes its min-content one letter wide:
-   without a floor the auto table layout squeezed it to a single column of letters next to the actions. */
-.cs-jobs td:first-child{min-width:240px}
+/* D-15: a floor, because the name may break anywhere and would collapse to a column of letters */
+.cs-jobs td:first-child{min-width:180px}
+.cs-jobs td:nth-child(2){min-width:150px}
 .cs-jobs th:nth-child(4),.cs-jobs .cs-date{white-space:nowrap}
 .cs-where{display:flex;flex-direction:column;min-width:0;max-width:32ch}
 .cs-where span{font-size:14px;line-height:22px;color:var(--ink);overflow-wrap:anywhere}
 .cs-where small{font-size:12px;line-height:18px;color:var(--muted-2);overflow-wrap:anywhere}
 .cs-where small.is-muted{color:var(--neutral-500)}
+/* D-27: unlinked chapter — visible warn next to Link chapter / before Send to HOD */
+.cs-where .cs-unlink-warn{display:inline-flex;align-items:flex-start;gap:4px;color:var(--accent-text);font-weight:500}
+.cs-where .cs-unlink-warn .sd-i{color:var(--accent-text);flex:none;margin-top:2px}
 .cs-jobs .ad-actions{flex-wrap:nowrap}
 .cs-kebab{flex:none}
 .cs-menu{position:fixed;z-index:80;width:224px;padding:8px;display:flex;flex-direction:column;gap:2px;background:var(--neutral-0);border:1px solid var(--line);border-radius:var(--radius-control);box-shadow:var(--shadow-1),var(--shadow-3)}
@@ -387,15 +401,15 @@
 .as-page .sa-acad-detail{overflow:visible}
 .as-page .sa-acad-grid > .sp-panel{overflow:visible}
 .as-semrow{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;min-width:0}
-.as-semrow .as-sems{flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;overflow:visible;padding-bottom:0;min-width:0}
-.as-sems .sa-acad-sem{min-width:0;width:100%;text-align:left}
+.as-page .as-semrow .as-sems{flex:1 1 340px;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;overflow:visible;padding-bottom:0;min-width:0}
+.as-sems .sa-acad-sem{min-width:0;width:100%;padding:4px 8px;text-align:left} /* D-16: 8 semesters take two short rows, so subjects start higher */
 .as-sems .sa-acad-sem.is-empty:not(.is-on){background:var(--neutral-50);color:var(--muted-2)}
 .as-sems .sa-acad-sem.is-empty:not(.is-on) small{color:var(--neutral-500)}
 .as-semrow > .sa-acad-sem--add{flex:none;white-space:nowrap}
 .as-page .sa-acad-subjects{padding-bottom:4px}
 .as-page .sa-acad-subject{overflow:visible}
 @media (max-width:520px){
-  .as-semrow .as-sems{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .as-page .as-semrow .as-sems{flex:none;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
   .as-filters{padding:12px}
 }
 @media (max-width:760px){

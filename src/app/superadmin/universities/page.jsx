@@ -17,16 +17,17 @@ import {
   useDebouncedUrlSearch, ACTIVE_FILTERS, activeParam, pageParam, totalOf,
 } from '@/lib/superadmin/listState';
 import { universitiesApi, collegesApi, fetchData } from '@/lib/api/superadmin/modules';
-import { asList, apiErrorMessage, unwrap } from '@/lib/api/superadmin/http';
+import { asList, apiErrorMessage, applyApiFieldErrors, unwrap } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { codeTakenMessage } from '@/lib/superadmin/savedCode';
+import { codeTakenMessage, createdMessage, nameTakenMessage, savedCodeOf } from '@/lib/superadmin/savedCode';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import {
   universityCreateSchema,
   universityUpdateSchema,
 } from '@/lib/validation';
+import { editResolver, onlyTouched } from '@/lib/validation/editResolver';
 import { INDIA_COUNTRY } from '@/lib/india';
-import { nextCodeFromList, nextCodeFor, codesOf, createOmittingCode } from '@/lib/ids/uniqueSeries';
+import { createOmittingCode } from '@/lib/ids/uniqueSeries';
 
 const EMPTY_FORM = {
   name: '',
@@ -70,9 +71,10 @@ function UniversityFormModal({
     handleSubmit,
     setValue,
     setError,
+    getValues,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: editingId ? editResolver(schema, () => initialValues) : zodResolver(schema),
     defaultValues: initialValues || EMPTY_FORM,
     mode: 'onBlur',
   });
@@ -82,33 +84,36 @@ function UniversityFormModal({
   const onSave = handleSubmit(async (values) => {
     setSaving(true);
     try {
+      // D-03: send full India location (required on create/update schemas).
       const location = {
         country: INDIA_COUNTRY.code,
-        state: values.state || null,
-        district: values.district || null,
-        city: values.city || null,
-        pincode: values.pincode || null,
+        state: values.state,
+        district: values.district,
+        city: values.city,
+        pincode: values.pincode,
         address: values.address || null,
       };
       if (editingId) {
-        await universitiesApi.update(editingId, {
+        await universitiesApi.update(editingId, onlyTouched({
           name: values.name,
           ...location,
-        });
+        }, getValues(), initialValues, ['name', 'state', 'district', 'city', 'pincode', 'address']));
         toast.success('University updated');
       } else {
-        await createOmittingCode(() => universitiesApi.create({
+        const saved = unwrap(await createOmittingCode(() => universitiesApi.create({
           name: values.name,
           ...location,
-        }));
-        toast.success('University created');
+        })));
+        toast.success(createdMessage('University', '', savedCodeOf(saved)));
       }
       onSaved();
       onClose();
     } catch (err) {
-      const taken = codeTakenMessage(err);
-      if (taken) setError('code', { type: 'server', message: taken }, { shouldFocus: true });
-      else toast.error(apiErrorMessage(err, 'Failed to save university'));
+      const codeTaken = codeTakenMessage(err);
+      const nameTaken = nameTakenMessage(err);
+      if (codeTaken) setError('code', { type: 'server', message: codeTaken }, { shouldFocus: true });
+      else if (nameTaken) setError('name', { type: 'server', message: nameTaken }, { shouldFocus: true });
+      else if (!applyApiFieldErrors(err, setError)) toast.error(apiErrorMessage(err, 'Failed to save university'));
     } finally {
       setSaving(false);
     }
@@ -420,17 +425,9 @@ function UniversitiesView() {
     reloadAll().catch(() => {});
   };
 
-  const openCreate = async () => {
+  const openCreate = () => {
     setEditingId(null);
-    let code = nextCodeFor('university', codesOf(all));
-    try {
-      code = await nextCodeFromList('university', (page, pageSize) => (
-        fetchData(() => universitiesApi.list({ page, page_size: pageSize }))
-      ));
-    } catch {
-      /* preview from the loaded list; the API still issues the next free UNI-0001 */
-    }
-    setFormDefaults({ ...EMPTY_FORM, code });
+    setFormDefaults({ ...EMPTY_FORM });
     setModalOpen(true);
   };
 
@@ -555,12 +552,12 @@ function UniversitiesView() {
               options={ACTIVE_FILTERS}
               value={url.status}
               onChange={(v) => setUrl({ status: v, page: '1' })}
+              trailing={filtersOn ? (
+                <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => setUrl({ q: '', status: 'all', page: '1' })}>
+                  Clear
+                </button>
+              ) : null}
             />
-            {filtersOn ? (
-              <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => setUrl({ q: '', status: 'all', page: '1' })}>
-                Clear
-              </button>
-            ) : null}
           </>
         )}
       >

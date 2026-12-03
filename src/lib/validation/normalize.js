@@ -34,9 +34,25 @@ export function formatIndianPhone(value) {
   const digits = raw.replace(/\D/g, '');
   const indian = !raw.startsWith('+') || digits.startsWith('91');
   if (!indian) return `+${digits}`;
-  const local = (raw.startsWith('+') || digits.length > 10 ? digits.replace(/^91/, '') : digits).slice(0, 10);
+  // No silent truncation: extra digits stay visible so the schema can flag them.
+  const local = raw.startsWith('+') || digits.length > 10 ? digits.replace(/^91/, '') : digits;
   if (!local) return '+91';
   return `+91 ${local.slice(0, 5)}${local.length > 5 ? ` ${local.slice(5)}` : ''}`;
+}
+
+const MINOR_WORDS = new Set(['of', 'and', 'the', 'for', 'in', 'at', 'to']);
+
+/**
+ * D-19: trim, collapse spaces and capitalise every word typed all in lower case. A word that already
+ * has a capital (PSNA, McDonald) stays as typed. Same rule as backend app/utils/proper_names.py.
+ */
+export function toProperCase(value, { minorWords = false } = {}) {
+  return collapseSpaces(value).split(' ').map((word, i) => {
+    if (word !== word.toLowerCase() || (minorWords && i && MINOR_WORDS.has(word))) return word;
+    return word
+      .replace(/^(\p{L})(['’])(\p{L})(?=\p{L})/u, (_, a, b, c) => a.toUpperCase() + b + c.toUpperCase())
+      .replace(/(^|[-.(&/])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+  }).join(' ');
 }
 
 export function normalizeCode(value) {

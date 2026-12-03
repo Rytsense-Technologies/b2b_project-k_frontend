@@ -1,9 +1,11 @@
 'use client';
 
+import { applyApiFieldErrors } from '@/lib/api/errors';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { editResolver } from '@/lib/validation/editResolver';
 import toast from 'react-hot-toast';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import {
@@ -39,7 +41,6 @@ import { asList, unwrap, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { collegeOptionLabel } from '@/lib/superadmin/format';
-import { nextCodeFromList, nextCodeFor, codesOf } from '@/lib/ids/uniqueSeries';
 import { departmentCreateSchema, departmentUpdateSchema } from '@/lib/validation';
 import { ROLES } from '@/lib/permissions';
 import { DvGridPlaceholder, MetricList, ModernDonut, dataColor } from '@/components/shared/data-viz';
@@ -103,9 +104,11 @@ function DepartmentFormModal({
     handleSubmit,
     watch,
     setValue,
+    setError,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(schema),
+    // D-49: a saved name older than the name rules does not block editing the rest.
+    resolver: editingId ? editResolver(schema, () => initialValues) : zodResolver(schema),
     defaultValues: initialValues || EMPTY_FORM,
     mode: 'onBlur',
   });
@@ -157,7 +160,7 @@ function DepartmentFormModal({
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Failed to save department'));
+      if (!applyApiFieldErrors(err, setError, { values })) toast.error(apiErrorMessage(err, 'Failed to save department'));
     } finally {
       setSaving(false);
     }
@@ -212,7 +215,7 @@ function DepartmentFormModal({
             <QuirriRHFField
               control={control}
               name="name"
-              fieldType="academicLabel"
+              fieldType="departmentName"
               label="Department name"
               placeholder="e.g. Computer Science"
             />
@@ -438,17 +441,9 @@ function DepartmentsView() {
     reloadAll().catch(() => {});
   };
 
-  const openCreate = async () => {
+  const openCreate = () => {
     setEditingId(null);
-    let code = nextCodeFor('department', codesOf(all));
-    try {
-      code = await nextCodeFromList('department', (page, pageSize) => (
-        fetchData(() => departmentsApi.list({ page, pageSize }))
-      ));
-    } catch {
-      /* preview from the loaded list; the API still issues the next free DEP-0001 */
-    }
-    setFormDefaults({ ...EMPTY_FORM, college_id: url.college || '', code });
+    setFormDefaults({ ...EMPTY_FORM, college_id: url.college || '' });
     setModalOpen(true);
   };
 
@@ -529,9 +524,11 @@ function DepartmentsView() {
       <ModuleHead
         chips={collegeName ? <HeadChip icon="building">{collegeName}</HeadChip> : null}
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={openCreate}>
             <Icon name="plus" size={16} /> New department
           </button>
+          </>
         )}
       />
 
@@ -566,7 +563,7 @@ function DepartmentsView() {
 
       <Panel
         title={url.status === 'true' ? 'Active departments' : url.status === 'false' ? 'Inactive departments' : 'All departments'}
-        sub={data ? `${countLabel(shownCount)} ${shownCount === 1 ? 'department' : 'departments'}${filtersOn ? ' match these filters' : ''}${noHod && total > pageRows.length ? ' on this page' : ''}` : null}
+        sub={data ? `${countLabel(shownCount)} ${shownCount === 1 ? 'department' : 'departments'}${filtersOn ? (shownCount === 1 ? ' matches these filters' : ' match these filters') : ''}${noHod && total > pageRows.length ? ' on this page' : ''}` : null}
         bodyClassName={null}
         toolbar={(
           <>
@@ -589,6 +586,15 @@ function DepartmentsView() {
               options={ACTIVE_FILTERS}
               value={url.status}
               onChange={(v) => setUrl({ status: v, page: '1' })}
+              trailing={filtersOn ? (
+                <button
+                  type="button"
+                  className="sd-btn sd-btn--ghost sd-btn--sm"
+                  onClick={() => setUrl({ q: '', college: '', status: 'all', hod: '', page: '1' })}
+                >
+                  Clear
+                </button>
+              ) : null}
             />
             <button
               type="button"
@@ -598,15 +604,6 @@ function DepartmentsView() {
             >
               {HOD_FILTERS[1].label}
             </button>
-            {filtersOn ? (
-              <button
-                type="button"
-                className="sd-btn sd-btn--ghost sd-btn--sm"
-                onClick={() => setUrl({ q: '', college: '', status: 'all', hod: '', page: '1' })}
-              >
-                Clear
-              </button>
-            ) : null}
           </>
         )}
       >

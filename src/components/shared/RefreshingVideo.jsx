@@ -23,6 +23,10 @@ const RefreshingVideo = forwardRef(function RefreshingVideo({
   const videoRef = useRef(null);
   const resume = useRef(null); // { time, playing }
   const [refreshes, setRefreshes] = useState(0);
+  // The source is attached after mount. A server-rendered src starts loading before React attaches onError, so a refused
+  // video failed unheard and stayed a black box for ever (D-22).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   useImperativeHandle(ref, () => videoRef.current);
   useEffect(() => { setRefreshes(0); resume.current = null; }, [src]);
@@ -53,7 +57,7 @@ const RefreshingVideo = forwardRef(function RefreshingVideo({
     // eslint-disable-next-line jsx-a11y/media-has-caption
     <video
       ref={videoRef}
-      src={withBuster(src, refreshes)}
+      src={mounted ? withBuster(src, refreshes) : undefined}
       onError={handleError}
       onLoadedMetadata={handleLoadedMetadata}
       {...props}

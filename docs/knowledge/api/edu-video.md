@@ -13,16 +13,19 @@ generated:
 # Endpoints
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/edu_video/upload` | CA, SA (UI); API also HOD / Faculty in scope | 429 over the college's daily upload cap (message shown verbatim) |
+| `POST` | `/edu_video/upload` | CA, SA (UI); API also HOD / Faculty in scope | college-scoped uploads need `chapter_id` (422); 429 over the college's daily upload cap (message shown verbatim) |
 | `GET` | `/edu_video/jobs` | CA, HOD, Faculty, SA | scoped list; filters `review_state` (to_review - oldest sent first / changes_requested / in_progress / published), `subject_id`, status, department_id, q; `subject_id`, `subject_name`, `can_review`, `changes_requested_at`, `change_note`, `mcq_status`, `mcq_approved`, `mcq_question_count` |
 | `GET/PUT` | `/jobs/{id}/plan` | CA, SA (UI); API also HOD / Faculty in scope | lesson plan |
-| `POST` | `/jobs/{id}/submit · /send_to_teacher · /send-to-hod` | CA, SA (UI); API also HOD / Faculty in scope |  |
-| `PATCH` | `/jobs/{id}/chapter` | CA, SA (UI); API also HOD / Faculty in scope | link to chapter |
-| `POST` | `/jobs/{id}/publish` | HOD, Faculty in scope only (403 for CA/SA since 26 Oct 2026) | needs sent to HOD (400) and a finished video: status DONE + output_path (409) |
+| `POST` | `/jobs/{id}/submit · /send_to_teacher · /send-to-hod` | CA, SA (UI); API also HOD / Faculty in scope | send-to-hod needs `chapter_id` (400) |
+| `PATCH` | `/jobs/{id}/chapter` | CA, SA (UI); API also HOD / Faculty in scope | link to chapter (required before send/publish for legacy unlinked jobs) |
+| `POST` | `/jobs/{id}/publish` | HOD, Faculty in scope only (403 for CA/SA since 26 Oct 2026) | needs sent to HOD (400), `chapter_id` (400, D-27), and a finished video: status DONE + output_path (409) |
 | `POST` | `/jobs/{id}/request-changes` | HOD, Faculty (scope) | {plan, note} |
 | `POST` | `/jobs/{id}/regenerate · /dismiss-changes` | CA, SA |  |
 | `GET/POST` | `/jobs/{id}/history · /comments` | in scope |  |
 | `GET` | `/download/{id}` | in scope | video |
+| `GET` | `/jobs/{id}/timeline` | who may watch the video | topics and practice stops, never the answers ([checkpoints](/tables/edu-video-checkpoints.md)) |
+| `GET/POST/PUT/DELETE` | `/jobs/{id}/checkpoints[/{checkpoint_id}]` | HOD, Faculty with review rights | practice questions; `version` on PUT / DELETE (409); quiz questions refused (409) |
+| `POST` | `/jobs/{id}/checkpoints/{checkpoint_id}/answer` | student who may watch | `{choice}` → `{correct, correct_index, explanation}`; stores nothing |
 | `GET` | `/edu_video/student/videos` | student |  |
 | `GET/PUT` | `/student/watch-progress/{job_id}` | student |  |
 

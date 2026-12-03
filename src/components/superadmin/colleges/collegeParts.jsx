@@ -15,13 +15,15 @@ import QuirriModal from '@/components/superadmin/QuirriModal';
 import { QuirriRHFField, QuirriSelect, AssignedCodeField, IndiaLocationFields } from '@/components/superadmin/quirri-ui';
 import { Icon, SectionState } from '@/components/shared/module-ui';
 import ScoreRing from '@/components/shared/ScoreRing';
+import BreakText from '@/components/shared/BreakText';
 import { collegesApi } from '@/lib/api/superadmin/modules';
-import { apiErrorMessage, unwrap } from '@/lib/api/superadmin/http';
+import { apiErrorMessage, applyApiFieldErrors, unwrap } from '@/lib/api/superadmin/http';
 import { collegeCreateSchema, collegeUpdateSchema } from '@/lib/validation';
+import { editResolver, onlyTouched } from '@/lib/validation/editResolver';
 import { INDIA_COUNTRY, withIndiaPhoneDefault } from '@/lib/india';
 import { formatIndianPhone } from '@/lib/superadmin/format';
 import { createOmittingCode } from '@/lib/ids/uniqueSeries';
-import { codeTakenMessage } from '@/lib/superadmin/savedCode';
+import { codeTakenMessage, createdMessage, nameTakenMessage, savedCodeOf } from '@/lib/superadmin/savedCode';
 
 export const EMPTY_FORM = {
   name: '',
@@ -97,9 +99,10 @@ export function CollegeFormModal({
     handleSubmit,
     setValue,
     setError,
+    getValues,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: editingId ? editResolver(schema, () => initialValues) : zodResolver(schema),
     defaultValues: initialValues || EMPTY_FORM,
     mode: 'onBlur',
   });
@@ -117,14 +120,18 @@ export function CollegeFormModal({
   const onSave = handleSubmit(async (values) => {
     setSaving(true);
     try {
+      let saved = null;
       if (editingId) {
-        await collegesApi.update(editingId, {
+        await collegesApi.update(editingId, onlyTouched({
           name: values.name,
           ...locationPayload(values),
+          // null, not "leave alone": an emptied city or pincode used to keep its old value.
+          city: values.city || null,
+          pincode: values.pincode || null,
           student_seat_cap: values.student_seat_cap,
-        });
+        }, getValues(), initialValues, ['name', 'state', 'district', 'city', 'pincode']));
       } else {
-        await createOmittingCode(() => collegesApi.create({
+        saved = unwrap(await createOmittingCode(() => collegesApi.create({
           university_id: values.university_id,
           name: values.name,
           ...locationPayload(values),
@@ -133,15 +140,23 @@ export function CollegeFormModal({
             ...a,
             mobile: withIndiaPhoneDefault(a.mobile),
           })),
-        }));
+        })));
       }
-      toast.success(editingId ? 'College updated' : 'College created');
+      toast.success(editingId ? 'College updated' : createdMessage('College', '', savedCodeOf(saved)));
       onSaved();
       onClose();
     } catch (err) {
       const taken = codeTakenMessage(err);
-      if (taken) setError('code', { type: 'server', message: taken }, { shouldFocus: true });
-      else toast.error(apiErrorMessage(err, 'Failed to save college'));
+      const nameTaken = nameTakenMessage(err);
+      if (nameTaken) {
+        setError('name', { type: 'server', message: nameTaken }, { shouldFocus: true });
+      } else if (taken) {
+        setError('code', { type: 'server', message: taken }, { shouldFocus: true });
+      } else if (applyApiFieldErrors(err, setError, { values })) {
+        // D-14: field errors already shown inline — no toast-only "Value error,"
+      } else {
+        toast.error(apiErrorMessage(err, 'Failed to save college'));
+      }
     } finally {
       setSaving(false);
     }
@@ -300,13 +315,25 @@ export function CollegeFormModal({
             ) : null}
             <button
               type="button"
-              className="sp-drop co-add-admin"
+              className="sp-link co-add-admin"
               onClick={() => append({ name: '', email: '', mobile: '+91' })}
             >
-              <Icon name="user" size={16} /> Add another administrator
+              <Icon name="user" size={16} />
+              <span>Add another administrator</span>
             </button>
           </section>
-        ) : null}
+        ) : (
+          <section className="un-form-sec">
+            <div className="un-form-h">
+              <span className="un-form-n">4</span>
+              <div>
+                <b>College administrators</b>
+                <small>Add, replace or remove administrators on the Admins tab of this college.</small>
+              </div>
+            </div>
+            <Link className="sp-link" href={`/superadmin/colleges/${editingId}?tab=admins`} onClick={onClose}>Manage administrators <Icon name="arrow" size={14} /></Link>
+          </section>
+        )}
 
         {Object.keys(errors).length > 0 ? (
           <div className="hint field-error" role="alert">
@@ -445,8 +472,8 @@ export function CollegeDrawer({
                       <div className="sp-row-main">
                         <b>{admin.name || '—'}</b>
                         <div className="sp-row-meta">
-                          {admin.email ? <span>{admin.email}</span> : null}
-                          {admin.phone_number ? <span>· {formatIndianPhone(admin.phone_number)}</span> : null}
+                          {admin.email ? <span className="co-email"><BreakText>{admin.email}</BreakText></span> : null}
+                          {admin.phone_number ? <span className="co-phone">{formatIndianPhone(admin.phone_number)}</span> : null}
                         </div>
                       </div>
                       <span className={`sp-pill ${st.cls}`}>{st.label}</span>

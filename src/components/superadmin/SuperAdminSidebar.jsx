@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import QuirriLogo from '@/components/superadmin/QuirriLogo';
+import NavMore from '@/components/shared/NavMore';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { selectSidebarOpen, toggleSidebar } from '@/store/slices/uiSlice';
@@ -106,6 +107,16 @@ const NAV = [
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
         <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+      </svg>
+    ),
+  },
+  {
+    href: '/superadmin/audit',
+    label: 'Audit trail',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <path d="M9 5h11M9 12h11M9 19h11" />
+        <path d="M4 5h.01M4 12h.01M4 19h.01" />
       </svg>
     ),
   },
@@ -234,6 +245,7 @@ export default function SuperAdminSidebar() {
           );
         })}
       </nav>
+      <NavMore />
 
       <div className="side-foot">
         <div
