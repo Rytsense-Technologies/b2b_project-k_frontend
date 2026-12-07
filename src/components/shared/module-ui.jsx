@@ -152,8 +152,8 @@ export function FilterField({ label, htmlFor, grow, className = '', children }) 
   );
 }
 
-/** Segmented control. options: [{ value, label, count? }] */
-export function SegTabs({ options, value, onChange, label = 'Filter' }) {
+/** Segmented control. options: [{ value, label, count? }]. `trailing` (e.g. Clear) stays on the same row as All (D-44). */
+export function SegTabs({ options, value, onChange, label = 'Filter', trailing = null }) {
   const ref = useRef(null);
   const [edges, setEdges] = useState({ start: false, end: false });
 
@@ -196,7 +196,7 @@ export function SegTabs({ options, value, onChange, label = 'Filter' }) {
     onChange(next.value);
     requestAnimationFrame(() => ref.current?.querySelector('[aria-selected="true"]')?.focus());
   };
-  return (
+  const tabs = (
     <div
       ref={ref}
       className={`sp-tabs un-seg${few ? ' pm-seg--few' : ''}${edges.start ? ' pm-seg--fade-start' : ''}${edges.end ? ' pm-seg--fade-end' : ''}`}
@@ -221,6 +221,8 @@ export function SegTabs({ options, value, onChange, label = 'Filter' }) {
       ))}
     </div>
   );
+  if (!trailing) return tabs;
+  return <div className="pm-seg-row">{tabs}{trailing}</div>;
 }
 
 export function ViewToggle({ value, onChange }) {
@@ -387,6 +389,28 @@ export function ConfirmNote({ danger = false, icon, title, children }) {
   );
 }
 
+/** "1 of 1 user", "2 of 9 universities"; words without a plural (staff) stay. */
+export function countNoun(n, noun) {
+  if (n !== 1) return noun;
+  return noun.endsWith('ies') ? `${noun.slice(0, -3)}y` : noun.replace(/s$/, '');
+}
+
+/** The last page that exists, or null while `page` is a real one (or nothing is loaded). */
+export function clampedPage(page, pageSize, total) {
+  const pages = Math.ceil((Number(total) || 0) / pageSize);
+  return pages > 0 && page > pages ? pages : null;
+}
+
+/** N8: an address like ?page=9999 goes to the last page instead of showing an empty list. Renders nothing. */
+export function PageClamp({ page, pageSize, total, onPage }) {
+  const target = clampedPage(page, pageSize, total);
+  useEffect(() => {
+    if (target) onPage(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onPage is a new function on every render
+  }, [target]);
+  return null;
+}
+
 export function Pager({ page, pageSize, total, shown, onPage, noun = 'items' }) {
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = total ? Math.min(total, (page - 1) * pageSize + (shown ?? pageSize)) : 0;
@@ -395,7 +419,8 @@ export function Pager({ page, pageSize, total, shown, onPage, noun = 'items' }) 
   if (!total) return null;
   return (
     <div className="un-pager">
-      <span>Showing {countLabel(from)}–{countLabel(to)} of {countLabel(total)} {noun}</span>
+      <PageClamp page={page} pageSize={pageSize} total={total} onPage={onPage} />
+      <span>Showing {countLabel(from)}–{countLabel(to)} of {countLabel(total)} {countNoun(total, noun)}</span>
       <div>
         <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
           <Icon name="back" size={14} /> Previous

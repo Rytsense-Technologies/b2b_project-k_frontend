@@ -76,7 +76,7 @@ function ReviewQuestion({ question, index, total, canWrite, onEdit, onDelete }) 
           <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={onEdit}>
             <Icon name="edit" size={16} /> Edit
           </button>
-          <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={onDelete} disabled={total <= MIN_QUESTIONS}>
+          <button type="button" className="sd-btn sd-btn--danger sd-btn--sm" onClick={onDelete} disabled={total <= MIN_QUESTIONS}>
             <Icon name="trash" size={16} /> Remove
           </button>
         </div>
@@ -412,7 +412,7 @@ export default function McqDocumentReview({
             <div className="right">
               <button
                 type="button"
-                className="sd-btn sd-btn--teal"
+                className="sd-btn sd-btn--danger"
                 disabled={saving}
                 onClick={() => runWrite((unapprove) => mcqApi.deleteQuestion(jobId, deleteTarget.id, { unapprove }))}
               >

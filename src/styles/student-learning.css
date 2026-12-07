@@ -311,6 +311,11 @@
 .sl-session-open b{font-size:14px;font-weight:500;color:var(--sb-ink)}
 .sl-session.is-active .sl-session-open b{color:var(--sb-teal)}
 .sl-session-open small{font-size:12px;color:var(--sb-muted)}
+/* D-74: a saved name (up to 120 characters, possibly one long word) wraps inside the card instead of running past it. */
+.sl-session-open{min-width:0;max-width:100%}
+.sl-session-open b,.sl-session-open small{overflow-wrap:anywhere}
+.sl-transcript .sl-card-h h3{min-width:0;max-width:100%}
+.sl-transcript .sl-card-h h3>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-session-actions{display:flex;gap:8px}
 .sl-tutor-main{display:flex;flex-direction:column;gap:var(--qs-gap,24px);min-width:0}
 .sl-voice{display:flex;flex-direction:column;gap:16px}
@@ -332,20 +337,39 @@
 .sl-orb > span{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;background:var(--sb-teal);color:#fff}
 .sl-orb.is-live{animation:slPulse 1.6s ease-out infinite}
 .sl-orb.is-connecting > span{background:var(--sb-index)}
+.sl-orb.is-muted > span{background:var(--sb-index)}
 @keyframes slPulse{0%{box-shadow:0 0 0 0 rgba(20,96,110,.3)}100%{box-shadow:0 0 0 20px rgba(20,96,110,0)}}
-.sl-voice-body .sd-btn{position:relative;z-index:1}
+.sl-voice-body .sd-btn,.sl-voice-actions{position:relative;z-index:1}
+.sl-voice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sl-voice-hint{margin:12px 0 0;max-width:28rem;font-size:12px;line-height:18px;color:var(--sb-muted)}
 .sl-voice-langs{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:12px;line-height:18px;color:var(--sb-muted)}
 .sl-voice-langs .sd-i{color:var(--sb-teal);flex:none}
+/* Once there are messages, shrink the voice chrome so reply + input fit on a laptop. */
+.sl-voice.is-compact{gap:12px}
+.sl-voice.is-compact .sl-voice-body{padding-top:0}
+.sl-voice.is-compact .sl-voice-body h2{font-size:18px;line-height:26px}
+.sl-voice.is-compact .sl-orb{width:72px;height:72px;margin-bottom:8px}
+.sl-voice.is-compact .sl-orb > span{width:52px;height:52px}
+.sl-voice.is-compact .sl-voice-langs{margin-top:8px}
+.sl-voice.is-compact .sl-scope{padding:12px}
 .sl-scope{display:flex;align-items:flex-start;gap:12px;margin:0;padding:16px;border-radius:var(--radius-card,8px);background:var(--sb-wash)}
 .sl-scope .sd-i{color:var(--sb-teal);flex:none;margin-top:2px}
 .sl-scope span{font-size:12px;line-height:18px;color:var(--sb-muted)}
 .sl-scope b{display:block;font-size:14px;font-weight:500;color:var(--sb-ink)}
-.sl-transcript .sl-card-h{margin-bottom:12px}
+.sl-transcript{display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin:128px 0 16px}
+.sl-transcript .sl-card-h{margin-bottom:0}
 .sl-transcript .sl-card-h h3{font-size:16px}
 .sl-transcript .sl-card-h h3 .sd-i{color:var(--sb-teal)}
+/* D-38: after a failed send the error must not push Send below the fold */
+.sl-ask > .sd-btn[type="submit"]{position:sticky;bottom:8px;z-index:2}
+.sl-ask:has(> .sd-state--err){gap:8px}
+.sl-ask:has(> .sd-state--err) .hint{display:none}
+.sl-ask > .sd-state--err{padding:8px 12px}
+.sl-ask .sl-ask-err{color:var(--color-error)}
+.sl-transcript .sl-ask{margin-top:4px;padding-top:12px;border-top:1px solid var(--sb-hairline)}
 .sl-dashed{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:24px 16px;font-size:14px;color:var(--sb-muted);text-align:center}
 .sl-dashed .sd-i{color:var(--sb-muted);flex:none}
-.sl-chat{display:flex;flex-direction:column;gap:12px;max-height:420px;overflow:auto}
+.sl-chat{display:flex;flex-direction:column;gap:12px;max-height:min(420px,42vh);overflow:auto;scroll-behavior:auto}
 .sl-turn{display:flex;flex-direction:column;gap:8px}
 .sl-bubble{max-width:80%;padding:12px 16px;border-radius:var(--radius-card,8px);font-size:14px;line-height:22px}
 .sl-bubble--me{align-self:flex-end;background:var(--sb-teal);color:#fff}
@@ -568,7 +592,9 @@
   .sl-stage-tag{top:10px;left:10px;font-size:12px;padding:3px 8px}
   .sl-voice-bar{flex-wrap:wrap}
   .sl-voice-body h2{font-size:18px;line-height:26px}
-  .sl-voice-body .sd-btn{width:100%}
+  .sl-voice-body .sd-btn,.sl-voice-actions{width:100%}
+  .sl-voice-actions{flex-direction:column}
+  .sl-voice-actions .sd-btn{width:100%}
   .sl-quiz-top{flex-direction:column;align-items:stretch}
   .sl-strip > div{flex:1;padding:2px 8px}
   .sl-question-text{font-size:18px;line-height:26px}

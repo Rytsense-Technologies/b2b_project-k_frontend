@@ -5,6 +5,7 @@ import { clearQuizDrafts } from '@/lib/student/quizDraft';
 import { clearTokens } from '@/lib/tokens';
 import { clearFacultyScopeCache } from '@/hooks/useFacultyScope';
 import { clearCredentials } from '@/store/slices/authSlice';
+import { publishSessionChange } from '@/lib/auth/sessionSync';
 
 /** Everything this browser holds for the signed-in user. The next sign-in in this tab starts clean. */
 export function clearClientSession(dispatch) {
@@ -19,6 +20,8 @@ export function clearClientSession(dispatch) {
   }
   dispatch(clearCredentials());
   queryClient.clear();
+  // D-34: other tabs reload so they do not keep a signed-in shell after logout.
+  try { publishSessionChange('logout', null); } catch { /* ignore */ }
 }
 
 /**

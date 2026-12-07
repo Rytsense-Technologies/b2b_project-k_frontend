@@ -1,0 +1,74 @@
+/* Topic markers and pause-and-check questions of a chapter video (D-41). */
+.vt-topics{display:flex;flex-direction:column;gap:8px;min-width:0}
+.vt-topics-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.vt-topics-h h3{margin:0;font-size:16px;line-height:24px;font-weight:500;color:var(--ink)}
+.vt-topics-h span,.vt-hint{font-size:12px;line-height:18px;color:var(--muted-2)}
+.vt-hint{margin:0}
+.vt-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:280px;overflow:auto}
+.vt-topic{width:100%;min-height:44px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 12px;border:0;border-radius:var(--radius-control,6px);background:transparent;color:var(--ink);font:inherit;font-size:14px;line-height:22px;text-align:left;cursor:pointer}
+.vt-topic:hover{background:var(--mist)}
+.vt-topic:focus-visible{outline:2px solid var(--teal-500);outline-offset:-2px}
+.vt-topic[aria-current="true"]{background:var(--teal-50);color:var(--teal-700);font-weight:500}
+.vt-topic[aria-disabled="true"]{cursor:not-allowed;color:var(--muted-2);background:transparent}
+.vt-time{font-size:12px;font-variant-numeric:tabular-nums}
+.vt-title{overflow-wrap:anywhere}
+
+/* The question takes the stage: the stage grows to fit it on a phone, where 16:9 is too low for four options. */
+.sl-stage.has-cp{aspect-ratio:auto;min-height:min(56vw,400px);align-items:stretch;background:var(--neutral-0);overflow:visible}
+.sl-stage.has-cp .sl-video{position:absolute;inset:0;visibility:hidden}
+.sl-stage.has-cp .sl-stage-tag{display:none}
+.vt-cp{position:relative;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:var(--neutral-0);color:var(--ink);border-radius:var(--radius-card,8px);outline:0}
+.vt-cp-over{font-size:12px;line-height:18px;color:var(--muted-2)}
+.vt-cp h3{margin:0;font-size:18px;line-height:26px;font-weight:500;overflow-wrap:anywhere}
+.vt-cp-options{display:flex;flex-direction:column;gap:8px}
+.vt-cp-option{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 16px;border:1px solid var(--neutral-200);border-radius:var(--radius-control,6px);background:var(--neutral-0);color:inherit;font:inherit;font-size:14px;line-height:22px;text-align:left;cursor:pointer}
+.vt-cp-option span{overflow-wrap:anywhere;min-width:0}
+.vt-cp-option small{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.vt-cp-option[aria-checked="true"]{border-color:var(--teal-500);background:var(--teal-50)}
+.vt-cp-option:focus-visible{outline:2px solid var(--teal-500);outline-offset:2px}
+.vt-cp-option[aria-disabled="true"]{cursor:default}
+.vt-cp-option.is-right{border-color:var(--color-success);background:var(--success-soft)}
+.vt-cp-option.is-wrong{border-color:var(--color-error);background:var(--error-soft)}
+.vt-cp-live p{margin:0;font-size:14px;line-height:22px;overflow-wrap:anywhere}
+.vt-cp-live .is-err{color:var(--color-error)}
+.vt-cp-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+@media (max-width:480px){
+  .vt-cp{padding:16px}
+  .vt-cp-actions .sd-btn{flex:1}
+}
+
+.vt-failed{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;color:#fff;background:var(--sb-teal);position:absolute;inset:0}
+.vt-failed b{font-size:16px;line-height:24px;font-weight:500}
+.vt-failed p{margin:0 0 8px;font-size:14px;line-height:22px}
+
+/* Editor */
+.vt-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vt-items li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius-card,8px)}
+.vt-items li > div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 220px}
+.vt-items b{font-size:14px;line-height:22px;font-weight:500;overflow-wrap:anywhere}
+.vt-items small{font-size:12px;line-height:18px;color:var(--muted-2);overflow-wrap:anywhere}
+.vt-items .vt-warn{color:var(--color-error)}
+.vt-item-actions,.vt-opt-row{display:flex;gap:8px;align-items:center}
+.vt-opt-row .sd-input{flex:1;min-width:0}
+
+/* Captions, word highlighting and the phrase transcript of every player (D-68). */
+.vc-words{min-height:48px;padding:12px 16px;border-radius:var(--radius-card,8px);background:var(--neutral-0);border:1px solid var(--line-soft);font-size:16px;line-height:26px;color:var(--ink);overflow-wrap:anywhere;text-align:center}
+.vc-words span{border-radius:4px;padding:0 1px}
+.vc-words .is-now{background:var(--teal-50);color:var(--teal-700);font-weight:500;box-shadow:inset 0 -2px 0 var(--teal-500)}
+.vc-words.is-dark{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:var(--neutral-0)}
+.vc-words.is-dark .is-now{background:var(--neutral-0);color:var(--teal-900);box-shadow:none}
+.vc-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;min-width:0}
+.vc-tr{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.vc-tr > div{width:100%}
+.vc-tr-list{list-style:none;margin:0;padding:4px;display:flex;flex-direction:column;gap:2px;max-height:280px;overflow:auto;position:relative;border:1px solid var(--line-soft);border-radius:var(--radius-card,8px);background:var(--neutral-0)}
+.vc-tr-lock{padding:8px 12px 0}
+.vc-phrase{width:100%;min-height:44px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;padding:8px 12px;border:0;border-left:3px solid transparent;border-radius:var(--radius-control,6px);background:transparent;color:var(--ink);font:inherit;font-size:14px;line-height:22px;text-align:left;cursor:pointer}
+.vc-phrase:hover{background:var(--mist)}
+.vc-phrase:focus-visible{outline:2px solid var(--teal-500);outline-offset:-2px}
+.vc-phrase[aria-current="true"]{background:var(--teal-50);border-left-color:var(--teal-500);color:var(--teal-700);font-weight:500}
+.vc-phrase[aria-disabled="true"]{cursor:not-allowed;color:var(--muted-2);background:transparent}
+.vc-phrase-t{overflow-wrap:anywhere}
+.sl-stage-col > .vc-tr{padding:0 4px}
+@media (max-width:640px){
+  .vc-words{font-size:15px;line-height:24px;padding:8px 12px}
+}

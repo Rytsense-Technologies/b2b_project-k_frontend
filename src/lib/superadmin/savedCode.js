@@ -20,3 +20,15 @@ export function codeTakenMessage(err) {
   const detail = err.response.data?.detail;
   return typeof detail === 'string' && /code .+ already in use/i.test(detail) ? detail : null;
 }
+
+/**
+ * D-02/D-30: The API sentence for "this name is already taken" (400) - universities, and colleges inside one university.
+ * Returns the detail string to show on the name field, or null for any other error.
+ */
+export function nameTakenMessage(err) {
+  if (err?.response?.status !== 400) return null;
+  const detail = err.response.data?.detail;
+  return typeof detail === 'string' && /(university|college) name .+ is already registered/i.test(detail)
+    ? detail
+    : null;
+}

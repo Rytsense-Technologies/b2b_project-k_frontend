@@ -21,7 +21,7 @@ import { useLiveRefresh, useTimeAgo } from '@/hooks/useLiveRefresh';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
 import { formatCount } from '@/lib/superadmin/format';
 import {
-  UPTIME_OK, UPTIME_BAD, serviceTone, toNumber, groupNumbers, overallHealth,
+  UPTIME_OK, UPTIME_BAD, serviceTone, toNumber, groupNumbers, overallHealth, uptimeGapsLine,
 } from '@/lib/superadmin/health';
 import { withoutInterview } from '@/lib/product/interviewOff';
 import { isWhatsApp, withoutWhatsApp } from '@/lib/product/whatsappOff';
@@ -155,8 +155,13 @@ function HealthView() {
       let tone;
       if (/uptime/i.test(k)) {
         if (n != null && n < UPTIME_OK) tone = 'focus';
-        // Monitoring only runs while the API is up, so the share is of checked minutes.
-        sub = sub ? `${sub} · share of checked minutes` : 'Share of checked minutes';
+        // Matches BE: distinct minutes with a successful api+db check ÷ expected minutes.
+        const def = statusData?.uptime_definition
+          || 'Share of expected minutes with a successful check';
+        sub = sub || def;
+        // D-11: what the missing minutes were is on the API; the tile only counts them.
+        const gaps = uptimeGapsLine(statusData);
+        if (gaps) sub = `${sub} · ${gaps}`;
       } else if (/failed/i.test(k)) {
         if (n) tone = 'focus';
         // Server errors have their own panel; this tile is video jobs only.

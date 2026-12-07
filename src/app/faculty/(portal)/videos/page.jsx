@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import VideoPreviewModal from '@/components/shared/VideoPreviewModal';
 import EduVideoPlanEditor from '@/components/shared/EduVideoPlanEditor';
 import ReviewHistoryModal from '@/components/shared/ReviewHistoryModal';
+import CheckpointEditorModal from '@/components/shared/CheckpointEditorModal';
+import ChapterLinkModal from '@/components/shared/ChapterLinkModal';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import {
   ModulePage,
@@ -23,8 +25,8 @@ import {
 import { QuirriSelect } from '@/components/superadmin/quirri-ui';
 import { useFacultyScope } from '@/hooks/useFacultyScope';
 import { useTabParam, useUrlState } from '@/hooks/useUrlState';
-import { eduVideoApi, JOB_STATUS, computeJobProgress, summarizeEduVideoError } from '@/lib/api/admin/eduVideo';
-import { UNPUBLISHED, publishErrorMessage, publishedMessage, unpublishErrorMessage } from '@/lib/admin/publish';
+import { eduVideoApi, JOB_STATUS, computeJobProgress, renderTimeNote, summarizeEduVideoError } from '@/lib/api/admin/eduVideo';
+import { UNPUBLISHED, publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishErrorMessage } from '@/lib/admin/publish';
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
@@ -46,9 +48,17 @@ function isJobGenerating(job) {
 function progressBadge(job) {
   if (job.status === JOB_STATUS.FAILED) return { label: 'Failed', tone: 'err', progress: null, error: job.error };
   if (!canPreview(job)) {
+    const rendering = job.status === JOB_STATUS.RENDERING;
+    const label = job.stage_label
+      || (job.stage === 'encoding_video' ? 'Encoding the video'
+        : job.stage === 'rendering_slides' ? 'Rendering slides'
+          : rendering ? 'Rendering' : 'Generating');
     return {
-      label: job.status === JOB_STATUS.RENDERING ? 'Rendering' : 'Generating',
-      tone: 'teal', progress: computeJobProgress(job), error: null,
+      label,
+      tone: 'teal',
+      progress: computeJobProgress(job),
+      error: null,
+      note: renderTimeNote(job),
     };
   }
   return { label: 'Not sent yet', tone: 'off', progress: null, error: null };
@@ -99,7 +109,13 @@ function RowMeta({ job, when, whenLabel, color }) {
       {job.subject_name ? <SubjectTag name={job.subject_name} color={color} /> : (
         <span className="sd-meta-i"><Icon name="book" size={14} /> Not linked to a subject</span>
       )}
-      {job.chapter_path ? <span className="sd-meta-i">{job.chapter_path}</span> : null}
+      {job.chapter_id ? (
+        job.chapter_path ? <span className="sd-meta-i">{job.chapter_path}</span> : null
+      ) : (
+        <span className="sd-meta-i fa-unlink-note">
+          <Icon name="alert" size={14} /> Not linked to a chapter
+        </span>
+      )}
       {when ? (
         <span className="sd-meta-i">
           <Icon name="clock" size={14} /> {whenLabel} {formatWhen(when)}
@@ -130,6 +146,8 @@ export default function FacultyVideosPage() {
   const [previewJob, setPreviewJob] = useState(null);
   const [editJob, setEditJob] = useState(null);
   const [historyJob, setHistoryJob] = useState(null);
+  const [practiceJob, setPracticeJob] = useState(null);
+  const [linkJob, setLinkJob] = useState(null);
   const { show, hide, TipLayer } = useQuirriTip();
 
   // Search box writes to ?q= after a short pause.
@@ -242,6 +260,11 @@ export default function FacultyVideosPage() {
       await reloadAll();
     } catch (err) {
       toast.error(publishErrorMessage(err));
+      // 409 NEEDS_CHAPTER: open the Link chapter step this row already offers.
+      if (publishNeedsChapter(err)) {
+        setConfirmJob(null);
+        setLinkJob(job);
+      }
     } finally {
       setPublishingId(null);
     }
@@ -304,22 +327,48 @@ export default function FacultyVideosPage() {
             <>
               {previewBtn(job)}
               {historyBtn(job)}
-              {job.can_review === false ? <ViewOnly /> : (
+                  {job.can_review === false ? <ViewOnly /> : (
                 <>
                   <IconButton icon="edit" label={`Edit slides for ${job.chapter_title || 'this chapter'}`} onClick={() => setEditJob(job)} />
-                  <button
-                    type="button"
-                    className="sd-btn sd-btn--teal sd-btn--sm"
-                    onClick={() => setConfirmJob(job)}
-                    disabled={publishingId === job.job_id}
-                  >
-                    <Icon name="send" size={16} /> Publish
-                  </button>
+                  {job.chapter_id ? (
+                    <button
+                      type="button"
+                      className="sd-btn sd-btn--teal sd-btn--sm"
+                      onClick={() => setConfirmJob(job)}
+                      disabled={publishingId === job.job_id}
+                    >
+                      <Icon name="send" size={16} /> Publish
+                    </button>
+                  ) : (
+                    <div className="fa-unlink-actions">
+                      <button
+                        type="button"
+                        className="sd-btn sd-btn--teal sd-btn--sm"
+                        disabled
+                        aria-disabled="true"
+                        aria-describedby={`fa-unlink-${job.job_id}`}
+                      >
+                        <Icon name="send" size={16} /> Publish
+                      </button>
+                      <p id={`fa-unlink-${job.job_id}`} className="fa-unlink-why">
+                        Link a chapter before publishing. Students need the academic structure to find this video.
+                      </p>
+                      <button
+                        type="button"
+                        className="sd-btn sd-btn--outline sd-btn--sm"
+                        onClick={() => setLinkJob(job)}
+                      >
+                        <Icon name="tree" size={16} /> Link chapter
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </>
           )}
-        />
+        >
+          {job.error ? <p className="fa-err">{summarizeEduVideoError(job.error, { reviewer: true }).summary}</p> : null}
+        </ChapterRow>
       );
     }
     if (state === 'changes') {
@@ -354,6 +403,11 @@ export default function FacultyVideosPage() {
               {previewBtn(job)}
               {historyBtn(job)}
               {job.can_review === false || readOnly ? null : (
+                <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => setPracticeJob(job)}>
+                  <Icon name="bulb" size={16} /> Practice questions
+                </button>
+              )}
+              {job.can_review === false || readOnly ? null : (
                 <button
                   type="button"
                   className="sd-btn sd-btn--ghost sd-btn--sm"
@@ -369,7 +423,7 @@ export default function FacultyVideosPage() {
       );
     }
     const badge = progressBadge(job);
-    const err = badge.error ? summarizeEduVideoError(badge.error) : null;
+    const err = badge.error ? summarizeEduVideoError(badge.error, { reviewer: true }) : null;
     return (
       <ChapterRow
         key={job.job_id}
@@ -397,11 +451,12 @@ export default function FacultyVideosPage() {
               {badge.label}
             </span>
             {typeof badge.progress === 'number' ? (
-              <span className="fa-progress" aria-label={`${badge.progress}% done`}>
+              <span className="fa-progress" aria-label={`${badge.label || 'Progress'} · ${badge.progress}% done`}>
                 <span className="fa-progress-bar"><i style={{ width: `${badge.progress}%` }} /></span>
                 <small>{badge.progress}%</small>
               </span>
             ) : null}
+            {badge.note ? <small className="ad-muted">{badge.note}</small> : null}
           </div>
         )}
       />
@@ -491,21 +546,30 @@ export default function FacultyVideosPage() {
           <>
             <button type="button" className="sd-btn sd-btn--ghost" onClick={() => setConfirmJob(null)} disabled={Boolean(publishingId)}>Cancel</button>
             <div className="right">
-              <button
-                type="button"
-                className="sd-btn sd-btn--amber"
-                onClick={() => confirmJob && publish(confirmJob)}
-                disabled={Boolean(publishingId)}
-              >
-                <Icon name="send" size={16} /> {publishingId ? 'Publishing…' : 'Publish'}
-              </button>
+              {confirmJob && !confirmJob.chapter_id ? null : (
+                <button
+                  type="button"
+                  className="sd-btn sd-btn--amber"
+                  onClick={() => confirmJob && publish(confirmJob)}
+                  disabled={Boolean(publishingId)}
+                >
+                  <Icon name="send" size={16} /> {publishingId ? 'Publishing…' : 'Publish'}
+                </button>
+              )}
             </div>
           </>
         )}
       >
-        <ConfirmNote icon="send" title="Students will see this chapter straight away">
-          Students can watch it as soon as it is published. To take it back later, use Unpublish on the Published tab.
-        </ConfirmNote>
+        {confirmJob && !confirmJob.chapter_id ? (
+          <ConfirmNote danger icon="alert" title="Chapter is not linked to the academic structure">
+            Ask the College Admin to link this chapter to a programme, semester, subject, and chapter before publishing.
+            Students rely on the academic structure to find content in their classroom.
+          </ConfirmNote>
+        ) : (
+          <ConfirmNote icon="send" title="Students will see this chapter straight away">
+            Students can watch it as soon as it is published. To take it back later, use Unpublish on the Published tab.
+          </ConfirmNote>
+        )}
       </QuirriModal>
 
       <QuirriModal
@@ -554,11 +618,19 @@ export default function FacultyVideosPage() {
         onClose={() => setEditJob(null)}
         onSaved={() => reloadAll()}
       />
+      {practiceJob ? <CheckpointEditorModal job={practiceJob} onClose={() => setPracticeJob(null)} /> : null}
       {historyJob ? (
         <ReviewHistoryModal
           job={historyJob}
           canComment={historyJob.can_review !== false}
           onClose={() => setHistoryJob(null)}
+        />
+      ) : null}
+      {linkJob ? (
+        <ChapterLinkModal
+          job={linkJob}
+          onClose={() => setLinkJob(null)}
+          onSaved={async () => { setLinkJob(null); await reloadAll(); }}
         />
       ) : null}
       <TipLayer />

@@ -61,7 +61,8 @@ export const usersApi = {
       last_name: payload.last_name,
       role: payload.role,
       tenant_id: payload.tenant_id || payload.college_id || undefined,
-      phone_number: payload.phone_number ?? payload.phone ?? undefined,
+      // D-01: forward canonical phone from Zod (`+91XXXXXXXXXX`); omit empty / bare +91.
+      phone_number: payload.phone_number || payload.phone || undefined,
       department: payload.department || undefined,
       department_id: payload.department_id || undefined,
       program_id: payload.program_id || undefined,
@@ -79,22 +80,47 @@ export const usersApi = {
     if (Array.isArray(payload.assigned_semesters) && payload.assigned_semesters.length) {
       body.assigned_semesters = payload.assigned_semesters;
     }
+    if (payload.replace_hod) body.replace_hod = true; // D-07: the admin confirmed replacing the head
     return api.post('/users', body);
   },
 
   updateUser: (userId, payload) => {
     const body = {};
-    if (payload.department_id) body.department_id = payload.department_id;
+    if ('first_name' in payload) body.first_name = payload.first_name;
+    if ('last_name' in payload) body.last_name = payload.last_name;
+    if (payload.email) body.email = payload.email; // D-26: an active account answers pending_email (owner confirms)
+    if (payload.replace_hod) body.replace_hod = true;
+    if ('phone_number' in payload) body.phone_number = payload.phone_number || null;
+    if (payload.department_id !== undefined) body.department_id = payload.department_id || null;
     // Programme / semester may be cleared, so send null explicitly.
     if ('program_id' in payload) body.program_id = payload.program_id || null;
     if ('semester_id' in payload) body.semester_id = payload.semester_id || null;
+    if ('course_duration_years' in payload) {
+      body.course_duration_years = payload.course_duration_years
+        ? Number(payload.course_duration_years)
+        : null;
+    }
+    if (payload.assigned_years !== undefined) {
+      body.assigned_years = Array.isArray(payload.assigned_years) ? payload.assigned_years : null;
+    }
+    if (payload.assigned_semesters !== undefined) {
+      body.assigned_semesters = Array.isArray(payload.assigned_semesters)
+        ? payload.assigned_semesters
+        : null;
+    }
     return api.patch(`/users/${userId}`, body);
   },
 
-  updateUserRole: (userId, role) =>
-    api.patch(`/users/${userId}/role`, { role }),
+  updateUserRole: (userId, role, { replaceHod = false, confirmLastAdmin = false } = {}) =>
+    api.patch(`/users/${userId}/role`, {
+      role,
+      ...(replaceHod ? { replace_hod: true } : {}),
+      ...(confirmLastAdmin ? { confirm_last_admin: true } : {}),
+    }),
 
-  deactivate: (userId) => api.post(`/users/${userId}/deactivate`),
+  /** D-26: the API refuses a college's last active admin (409) unless the caller confirmed it. */
+  deactivate: (userId, { confirmLastAdmin = false } = {}) =>
+    api.post(`/users/${userId}/deactivate${confirmLastAdmin ? '?confirm_last_admin=true' : ''}`),
   reactivate: (userId) => api.post(`/users/${userId}/reactivate`),
 
   /** @deprecated use deactivate/reactivate */
@@ -107,7 +133,8 @@ export const usersApi = {
 
   /** Maps to POST /auth/resend-activation { email } */
   /** Cancel an invite that was never accepted (removes the pending account). */
-  revokeInvite: (userId) => api.post(`/users/${userId}/revoke-invite`),
+  revokeInvite: (userId, { confirmLastAdmin = false } = {}) =>
+    api.post(`/users/${userId}/revoke-invite${confirmLastAdmin ? '?confirm_last_admin=true' : ''}`),
 
   /** Yearly rollover: +1 year for every active student (capped per student). dryRun previews counts only;
    * repeatConfirmed is needed when the college was already promoted this academic year. */

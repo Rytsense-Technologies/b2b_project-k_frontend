@@ -1,0 +1,2073 @@
+[
+ {
+  "kind": "university",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Anna University",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "PSG College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Sri Venkateswara College of Engineering & Technology",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "St. Joseph's College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Dr. M.G.R. Educational and Research Institute",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Electronics & Communication Engineering",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "IoT Systems",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Women’s Christian College",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "அண்ணா பல்கலைக்கழகம்",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "தமிழ் இலக்கியம்",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "हिंदी विभाग",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Physics",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "AI ML",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "R&D Cell",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Vels University",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Government College of Technology, Coimbatore",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Indian Institute of Technology Madras",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Sri Sairam Engineering College",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Kumaraguru College of Technology",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Dr. N.G.P. Arts and Science College",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Bharathiar University",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "college",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "department",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Madras Christian College (Autonomous)",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "B.E. Computer Science",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "B.E. Computer Science",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "B.E. Computer Science",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "M.Tech (2 years)",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "M.Tech (2 years)",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "M.Tech (2 years)",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Engineering Mathematics II",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Engineering Mathematics II",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Engineering Mathematics II",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Python 3",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Python 3",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Python 3",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Data Structures 2",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Data Structures 2",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Data Structures 2",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "2D Graphics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "2D Graphics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "2D Graphics",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "8085 Microprocessor",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "8085 Microprocessor",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "8085 Microprocessor",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "MP3 Audio Basics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "MP3 Audio Basics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "MP3 Audio Basics",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "I2C Bus Basics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "I2C Bus Basics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "I2C Bus Basics",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "CS101 Lab",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "CS101 Lab",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "CS101 Lab",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "MA3151 Mathematics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "MA3151 Mathematics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "MA3151 Mathematics",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "CS8251 Programming in C",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "CS8251 Programming in C",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "CS8251 Programming in C",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "EE3401",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "EE3401",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "EE3401",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Unit 10",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Unit 10",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Unit 10",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "Java SE 17",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Java SE 17",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Java SE 17",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "IT2024 Batch",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "IT2024 Batch",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "IT2024 Batch",
+  "ok": true
+ },
+ {
+  "kind": "programme",
+  "value": "1A2B3C",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "1A2B3C",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "1A2B3C",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "C++ Programming",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "C++ Programming",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "C# Basics",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "C# Basics",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Unit 1: Introduction",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Unit 1: Introduction",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Chapter 3 - Arrays",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Chapter 3 - Arrays",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "HTML/CSS",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "HTML/CSS",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "Data Structures (C++)",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "Data Structures (C++)",
+  "ok": true
+ },
+ {
+  "kind": "subject",
+  "value": "C++, Java and Python",
+  "ok": true
+ },
+ {
+  "kind": "chapter",
+  "value": "C++, Java and Python",
+  "ok": true
+ },
+ {
+  "kind": "university",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "subject",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "chapter",
+  "value": "hbfe6458475",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "university",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "f7u5675878)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "NBHYG878768)(&",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "nng)(&b vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "JCHBJCHF)(&CJDC67899877",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "8749809)((&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "12345",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "12345",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "12345",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "12345",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "12345",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "12345",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "2024",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "2024",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "2024",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "2024",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "2024",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "2024",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "college",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "department",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "programme",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "&&&",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "college",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "department",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "programme",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "()",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "college",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "department",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "programme",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "-.-",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "subject",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "chapter",
+  "value": "@#$%",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "college",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "department",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "programme",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "...",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "a1",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "a1",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "a1",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "a1",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "a1",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "a1",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "college",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "department",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "programme",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "subject",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "chapter",
+  "value": "Anna University &",
+  "ok": false,
+  "code": "end"
+ },
+ {
+  "kind": "university",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "college",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "department",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "programme",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "subject",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "chapter",
+  "value": "-Anna University",
+  "ok": false,
+  "code": "start"
+ },
+ {
+  "kind": "university",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "college",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "department",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "programme",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "subject",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "chapter",
+  "value": "Anna (University",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "university",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "college",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "department",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "programme",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "subject",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "chapter",
+  "value": "Anna) University(",
+  "ok": false,
+  "code": "brackets"
+ },
+ {
+  "kind": "university",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "subject",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "chapter",
+  "value": "Physics@Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "college",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "department",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "programme",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "B.E.. Science",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "college",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "department",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "programme",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "subject",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "chapter",
+  "value": "x",
+  "ok": false,
+  "code": "letters"
+ },
+ {
+  "kind": "university",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "college",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "department",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "programme",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "subject",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "chapter",
+  "value": "Ab - - - - x",
+  "ok": false,
+  "code": "mostly"
+ },
+ {
+  "kind": "university",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "subject",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "chapter",
+  "value": "CS123456 Lab",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "university",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "subject",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "chapter",
+  "value": "f7u5675878",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "university",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "subject",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "chapter",
+  "value": "NBHYG878768",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "university",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "subject",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "chapter",
+  "value": "vhdfvbkdfnv77898645322",
+  "ok": false,
+  "code": "mixed"
+ },
+ {
+  "kind": "university",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "subject",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "chapter",
+  "value": "M.Tech  ((2 years))x",
+  "ok": false,
+  "code": "symbols"
+ },
+ {
+  "kind": "university",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "college",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "department",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "programme",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "subject",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "chapter",
+  "value": " ",
+  "ok": false,
+  "code": "required"
+ },
+ {
+  "kind": "university",
+  "value": "Python 3",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "Python 3",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "Python 3",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "2D Graphics",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "2D Graphics",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "2D Graphics",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "Government College of Technology, Coimbatore - 641013",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "college",
+  "value": "Government College of Technology, Coimbatore - 641013",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "department",
+  "value": "Government College of Technology, Coimbatore - 641013",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "C++ Programming",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "C++ Programming",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "university",
+  "value": "HTML/CSS",
+  "ok": false,
+  "code": "chars"
+ },
+ {
+  "kind": "programme",
+  "value": "HTML/CSS",
+  "ok": false,
+  "code": "chars"
+ }
+]

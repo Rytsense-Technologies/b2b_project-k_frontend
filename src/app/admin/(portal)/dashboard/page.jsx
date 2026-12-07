@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import PortalHero from '@/components/shared/PortalHero';
+import { usePageHeader } from '@/components/shared/PageHeader';
+import { QuirriSelect } from '@/components/superadmin/quirri-ui';
+import { useUrlState } from '@/hooks/useUrlState';
+import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_RANGES, dashboardRange, dashboardRangeLabel } from '@/lib/product/dashboardRange';
 import {
   Icon,
   KpiRow,
@@ -63,7 +67,32 @@ function AttentionList({ items, loading }) {
 }
 
 export default function AdminDashboardPage() {
+  return (
+    <Suspense fallback={<SectionState title="Loading dashboard…" />}>
+      <AdminDashboardView />
+    </Suspense>
+  );
+}
+
+function AdminDashboardView() {
   const { user, tenantId } = useAuth();
+  // D-45: opens on the last 7 days; a range the user picks stays in the URL and wins.
+  const [url, setUrl] = useUrlState({ range: DASHBOARD_DEFAULT_RANGE });
+  const range = dashboardRange(url.range);
+  const rangeLabel = dashboardRangeLabel(range);
+  usePageHeader({
+    subtitle: `${rangeLabel} across your college.`,
+    actions: (
+      <div className="sa-range">
+        <QuirriSelect
+          ariaLabel="Date range"
+          value={range}
+          onChange={(e) => setUrl({ range: e.target.value })}
+          options={DASHBOARD_RANGES}
+        />
+      </div>
+    ),
+  }, [range]);
 
   // Auth state hydrates from the store before React can reconcile the
   // server-rendered HTML; render the same neutral fallback until mount.
@@ -78,11 +107,13 @@ export default function AdminDashboardPage() {
     return titleCase(token);
   })() : '';
 
-  // Live college overview (last 30 days). Totals, departments, bands, at-risk and review queue.
+  // Live college overview for the chosen range. Totals, departments, bands, at-risk and review queue.
   const { data: overview, loading: overviewLoading, error: overviewError } = useAsyncResource(
-    () => analyticsApi.college({ range: 'last_30_days' }),
-    [tenantId],
+    () => analyticsApi.college({ range }),
+    [tenantId, range],
   );
+  // Analytics opens on the same range, so its numbers match the ones here.
+  const rangeQs = `range=${encodeURIComponent(range)}`;
   // Departments without an HOD use the same rule as Academic structure (departmentHod).
   const { data: deptData } = useAsyncResource(
     () => fetchAllPages((p) => fetchData(() => departmentsApi.list({ is_active: true, ...p }))),
@@ -112,9 +143,9 @@ export default function AdminDashboardPage() {
       label: d.department,
       value: d.completion ?? 0,
       sub: `${countLabel(d.students)} student${d.students === 1 ? '' : 's'}`,
-      href: `/admin/analytics?tab=departments&department=${encodeURIComponent(d.department_id)}`,
+      href: `/admin/analytics?tab=departments&department=${encodeURIComponent(d.department_id)}&${rangeQs}`,
     }))
-    .sort((a, b) => b.value - a.value), [overview]);
+    .sort((a, b) => b.value - a.value), [overview, rangeQs]);
 
   const bands = overview?.score_bands;
   const atRisk = overview?.at_risk || [];
@@ -124,7 +155,7 @@ export default function AdminDashboardPage() {
     { id: 'send', count: queue?.ready_to_send || 0, href: '/admin/content', label: (n) => `chapter${n === 1 ? '' : 's'} ready to send to the HOD` },
     { id: 'hod', count: noHod || 0, href: '/admin/structure/departments?hod=without', label: (n) => `department${n === 1 ? '' : 's'} without an HOD` },
     { id: 'pending', count: totals?.pending_students || 0, href: '/admin/students?tab=pending', label: (n) => `student invite${n === 1 ? '' : 's'} not yet activated` },
-    { id: 'risk', count: atRisk.length, href: '/admin/analytics?tab=students&risk=1', label: (n) => `student${n === 1 ? '' : 's'} who may need help` },
+    { id: 'risk', count: atRisk.length, href: `/admin/analytics?tab=students&risk=1&${rangeQs}`, label: (n) => `student${n === 1 ? '' : 's'} who may need help` },
   ];
 
   return (
@@ -142,7 +173,7 @@ export default function AdminDashboardPage() {
       </PortalHero>
 
       <KpiRow
-        label="College summary, last 30 days"
+        label={`College summary, ${rangeLabel.toLowerCase()}`}
         items={[
           {
             icon: 'users',
@@ -259,7 +290,7 @@ export default function AdminDashboardPage() {
             </ul>
           ) : (
             <div className="ad-empty">
-              <span className="ad-empty-ic" aria-hidden="true"><Icon name="users" size={20} /></span>
+              <span className="ad-empty-ic" aria-hidden="true"><Icon name="tick" size={20} /></span>
               <div>
                 <b>{first ? 'Loading…' : 'No one flagged'}</b>
               </div>

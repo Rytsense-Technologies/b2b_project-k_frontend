@@ -15,16 +15,18 @@
 .sa-role-who{padding:12px 16px;border-radius:var(--radius-card);background:var(--neutral-50);border:1px solid var(--line)}
 .sa-users-table td.sa-nowrap{white-space:nowrap}
 .sa-users-table td:last-child{width:1%;white-space:nowrap}
-.sa-users-table .pm-person{max-width:280px}
+.sa-users-table .pm-person{max-width:280px;min-width:0}
 .pm-banner .sd-btn--glass:disabled{background:rgba(255,255,255,.08);color:var(--teal-200);border-color:rgba(255,255,255,.2)}
 
 /* ---- dashboard ---- */
 .sa-kpis--5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .sa-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--qs-gap,24px);align-items:start}
+/* D-32: the middle of the icon tile is level with the title line */
 .sa-empty{display:flex;align-items:flex-start;gap:16px;padding:var(--qs-card-pad,24px)}
-.sa-empty-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--teal-50);color:var(--teal-300)}
+.sa-empty-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--teal-50);color:var(--teal-300);margin-top:0}
+.sa-empty > div{min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:11px}
 .sa-empty b{display:block;font-size:16px;line-height:26px;font-weight:500;color:var(--ink)}
-.sa-empty p{margin:2px 0 0;max-width:48ch;font-size:14px;line-height:22px;color:var(--muted-2)}
+.sa-empty p{margin:0;max-width:48ch;font-size:14px;line-height:22px;color:var(--muted-2)}
 .sp-panel-b > .sa-empty{padding:8px 0}
 .sa-bars .cmp .nm{width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sa-bars .cmp .val{width:48px}
@@ -166,10 +168,11 @@
 .sa-acad-subjects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .sa-acad-subject{border:1px solid var(--line);border-radius:var(--radius-control);background:var(--panel)}
 .sa-acad-subject.is-off{background:var(--neutral-50)}
-.sa-acad-subject-h{display:flex;align-items:center;gap:12px;padding:8px 12px}
-.sa-acad-subject-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;padding:4px 0;cursor:pointer;font:inherit;text-align:left;color:var(--ink)}
+/* D-18: the name keeps at least 240px; on a narrow card the buttons drop under it instead of squeezing it */
+.sa-acad-subject-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 12px;padding:8px 12px}
+.sa-acad-subject-toggle{flex:1 1 240px;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;padding:4px 0;cursor:pointer;font:inherit;text-align:left;color:var(--ink)}
 .sa-acad-subject-name{display:flex;flex-direction:column;min-width:0}
-.sa-acad-subject-name b{font-size:14px;line-height:22px;font-weight:500}
+.sa-acad-subject-name b{font-size:14px;line-height:22px;font-weight:500;overflow-wrap:anywhere}
 .sa-acad-subject-name small{font-size:12px;line-height:18px;color:var(--muted-2)}
 .sa-acad-caret{display:inline-grid;place-items:center;color:var(--teal-500);transition:transform .15s}
 .sa-acad-caret.is-open{transform:rotate(90deg)}
@@ -245,6 +248,8 @@
 .sa-actions-cell{width:1%;white-space:nowrap}
 .sa-inst{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sa-inst small{font-size:12px;line-height:18px;color:var(--muted-2)}
+.sa-audit :is(b,td){overflow-wrap:anywhere}
+.sa-audit td:nth-child(-n+2) .sa-inst{max-width:24ch}
 .sa-split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--qs-gap,24px);align-items:stretch}
 .sa-split > .sd-kpis{margin:0}
 .sd-kpi-v.is-focus{color:var(--accent-text)}

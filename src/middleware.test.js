@@ -48,3 +48,20 @@ describe('middleware redirects', () => {
     expect(res.headers.get('location')).toBe('http://app.internal:3100/auth/login');
   });
 });
+
+// D-56: a redirect chosen from the cookies must never be kept by a shared cache and given to another browser.
+describe('cookie-dependent redirects are never shared', () => {
+  it.each([
+    ['/', STUDENT],
+    ['/', 'pk_session=1; pk_role=superadmin'],
+    ['/admin/dashboard', STUDENT],
+    ['/superadmin/dashboard', 'pk_session=1; pk_role=college_admin'],
+    ['/admin/dashboard', ''],
+    ['/admin/login', ''],
+  ])('%s with "%s" is private, no-store and Vary: Cookie', async (path, cookie) => {
+    const res = await call(path, { cookie });
+    expect(res.headers.get('location')).toBeTruthy();
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('vary')).toBe('Cookie');
+  });
+});

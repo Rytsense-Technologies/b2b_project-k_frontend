@@ -48,7 +48,7 @@ How to work on the code (process, design system, rules) lives in [`docs/agent/`]
 ## Tables
 - [users](/tables/users.md) · [tenants](/tables/tenants.md) · [departments](/tables/departments.md)
 - [programs](/tables/programs.md) · [semesters](/tables/semesters.md) · [subjects](/tables/subjects.md) · [chapters](/tables/chapters.md) · [subject_staff](/tables/subject-staff.md)
-- [edu_video_jobs](/tables/edu-video-jobs.md) · [edu_video_review_events](/tables/edu-video-review-events.md)
+- [edu_video_jobs](/tables/edu-video-jobs.md) · [edu_video_review_events](/tables/edu-video-review-events.md) · [edu_video_checkpoints](/tables/edu-video-checkpoints.md)
 - [mcq_documents](/tables/mcq-documents.md) · [mcq_attempts](/tables/mcq-attempts.md) · [video_watch_progress](/tables/video-watch-progress.md)
 - [interview_assignments](/tables/interview-assignments.md) · [notification_deliveries](/tables/notification-deliveries.md) · [user_notifications](/tables/user-notifications.md)
 

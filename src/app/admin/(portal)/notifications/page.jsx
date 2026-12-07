@@ -25,6 +25,7 @@ import { apiErrorMessage, asList } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
 import { emailChannelQuery, isWhatsApp, withoutWhatsApp } from '@/lib/product/whatsappOff';
+import BreakText from '@/components/shared/BreakText';
 
 const PAGE_SIZE = 10; // quirri-b2c-student-ui: lists page at 10
 const TABS = [
@@ -109,12 +110,12 @@ function NotificationsLog() {
     [url.status, url.event, url.channel, url.q, page, days],
   );
   const rows = useMemo(() => withoutWhatsApp(asList(data, []), (r) => r.channel), [data]);
-  // `summary` covers the whole range only (the API ignores event / channel / search for it), so the
-  // Retry action uses it. The status tab counts follow every filter: with a narrowing filter set we
-  // ask for the total of each status (page_size 1) with the same filters.
-  const summary = data?.summary || { sent: 0, failed: 0, log_only: 0, skipped: 0 };
+  // `summary` follows every filter, the status tab too, so it always adds up to the list total (D-21).
+  // The tab counts and the Retry action must not change with the open tab: they use `status_counts`
+  // (same filters, every status); an older API without it is asked once per status.
+  const summary = data?.status_counts || data?.summary || { sent: 0, failed: 0, log_only: 0, skipped: 0 };
   const first = loading && !data;
-  const narrowed = Boolean(url.event || url.channel || url.q);
+  const narrowed = Boolean(data && !data.status_counts && (url.event || url.channel || url.q || url.status));
   const { data: filteredCounts } = useAsyncResource(async () => {
     if (!narrowed) return null;
     const one = (status) => fetchData(() => notificationsApi.listDeliveries({
@@ -240,13 +241,16 @@ function NotificationsLog() {
                 options={RANGE_OPTIONS}
               />
             </FilterField>
-            {filtered ? (
-              <FilterField grow="clear">
-                <button type="button" className="sd-btn sd-btn--ghost" onClick={clearFilters}>Clear</button>
-              </FilterField>
-            ) : null}
             <FilterField label="Status" grow="status">
-              <SegTabs label="Status" options={statusTabs} value={url.status} onChange={(v) => setUrl({ status: v, page: '1' })} />
+              <SegTabs
+                label="Status"
+                options={statusTabs}
+                value={url.status}
+                onChange={(v) => setUrl({ status: v, page: '1' })}
+                trailing={filtered ? (
+                  <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
+                ) : null}
+              />
             </FilterField>
           </>
         )}
@@ -294,7 +298,7 @@ function NotificationsLog() {
                         <b>{label || r.subject || 'Message'}</b>
                         {subject ? <small className="ad-cell-sub">{subject}</small> : null}
                       </td>
-                      <td data-label="Recipient" className="ad-break">{r.recipient}</td>
+                      <td data-label="Recipient" className="ad-break"><span><BreakText>{r.recipient}</BreakText></span></td>
                       <td data-label="Channel">{CHANNEL[r.channel] || r.channel}</td>
                       <td data-label="Status">
                         <span className={`sp-pill ${TONE[r.status_key] || ''}`}><i className="un-dot" aria-hidden="true" />{r.status}</span>
@@ -316,7 +320,7 @@ function NotificationsLog() {
             </table>
           </div>
         ) : null}
-        {rows.length ? (
+        {(data?.total ?? rows.length) ? (
           <Pager page={page} pageSize={PAGE_SIZE} total={data?.total ?? rows.length} shown={rows.length} onPage={(p) => setUrl({ page: String(p) }, { push: true })} noun="messages" />
         ) : null}
       </Panel>

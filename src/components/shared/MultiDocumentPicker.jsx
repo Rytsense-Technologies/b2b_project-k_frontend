@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Icon } from '@/components/shared/module-ui';
 import QuirriSelect from '@/components/superadmin/QuirriSelect';
 import { DOCUMENT_ROLE, SUPPORTED_EXTENSIONS, UPLOAD_LIMITS } from '@/lib/api/admin/eduVideo';
+import { formatMb } from '@/lib/formatBytes';
 
 /**
  * Several documents for ONE chapter (FRONTEND_CHANGES.md §2). The backend
@@ -16,7 +17,8 @@ import { DOCUMENT_ROLE, SUPPORTED_EXTENSIONS, UPLOAD_LIMITS } from '@/lib/api/ad
  * mentions is highlighted.
  */
 
-const MB = 1024 * 1024;
+export { formatMb };
+
 const ROLE_OPTIONS = [
   { value: DOCUMENT_ROLE.CONTENT, label: 'Lesson content' },
   { value: DOCUMENT_ROLE.QUESTION_BANK, label: 'Question bank' },
@@ -30,18 +32,14 @@ function extOf(name = '') {
   return i >= 0 ? name.slice(i).toLowerCase() : '';
 }
 
-export function formatMb(bytes) {
-  if (bytes < MB) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  const mb = bytes / MB;
-  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-}
-
 /** Client-side check of every backend limit. */
 export function validateDocuments(items) {
   const rowErrors = {};
   items.forEach((it) => {
     const ext = extOf(it.file.name);
-    if (!SUPPORTED_EXTENSIONS.includes(ext)) {
+    if (ext === '.doc') {
+      rowErrors[it.id] = 'Old .doc files can’t be read. Save it as .docx or PDF, then add it again.';
+    } else if (!SUPPORTED_EXTENSIONS.includes(ext)) {
       rowErrors[it.id] = `Unsupported file type '${ext || '(none)'}'.`;
     } else if (it.file.size > UPLOAD_LIMITS.maxFileBytes) {
       rowErrors[it.id] = `Larger than ${formatMb(UPLOAD_LIMITS.maxFileBytes)}.`;
@@ -115,7 +113,9 @@ export default function MultiDocumentPicker({ id = 'content-source-files', items
         <span className="ad-drop-ic" aria-hidden="true"><Icon name="upload" size={22} /></span>
         <span className="ad-drop-copy">
           <b>{items.length ? 'Add more documents' : 'Drop documents, or click to browse'}</b>
-          <small>PDF, DOCX, DOC, PPTX or TXT · up to {UPLOAD_LIMITS.maxFiles} files · {formatMb(UPLOAD_LIMITS.maxTotalBytes)} in total</small>
+          <small>PDF, DOCX, PPTX or TXT · up to {UPLOAD_LIMITS.maxFiles} files · {formatMb(UPLOAD_LIMITS.maxTotalBytes)} in total</small>
+          {/* D-75: the API checks the pages; the browser does not count them. */}
+          <small>PDF: maximum {UPLOAD_LIMITS.maxPages} pages. When uploading several documents, maximum {UPLOAD_LIMITS.maxPages} pages in total.</small>
         </span>
         <input
           ref={inputRef}

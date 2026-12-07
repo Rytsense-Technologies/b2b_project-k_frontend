@@ -10,6 +10,7 @@ import {
   KpiRow,
   SegTabs,
   SearchBox,
+  PageClamp,
   Pager,
   Panel,
   FilterField,
@@ -31,6 +32,7 @@ import { useDebouncedUrlSearch, pageParam } from '@/lib/superadmin/listState';
 import { formatIndianPhone } from '@/lib/superadmin/format';
 import { isInterviewEvent } from '@/lib/product/interviewOff';
 import { emailChannelQuery, isWhatsApp, withoutWhatsApp } from '@/lib/product/whatsappOff';
+import BreakText from '@/components/shared/BreakText';
 
 const PAGE_SIZE = 10;
 /** POST /notifications/deliveries/retry-failed resends failures of the last 7 days only. */
@@ -159,7 +161,7 @@ function NotificationsView() {
   );
   // Same window as the retry endpoint, so the button promises exactly what it resends.
   const { data: retryable, reload: reloadRetryable } = useAsyncResource(async () => {
-    const d = await fetchOptional(() => notificationsApi.listDeliveries({ status: 'failed', days: RETRY_DAYS, page: 1, page_size: 1 }));
+    const d = await fetchOptional(() => notificationsApi.listDeliveries({ status: 'failed', channel: 'email', days: RETRY_DAYS, page: 1, page_size: 1 }));
     return d ? Number(d.total) || 0 : 0;
   }, []);
   const reloadAll = (opts) => Promise.all([reloadEvents(opts), reloadDeliveries(opts), reloadRetryable(opts)]);
@@ -271,7 +273,7 @@ function NotificationsView() {
       <TabPanel value="deliveries" current={tab} idBase="notif">
         <div className="sa-split">
           <KpiRow
-            label="Deliveries summary"
+            label={filtersOn ? 'Deliveries summary for these filters' : 'Deliveries summary'}
             items={[
               { icon: 'tick', label: 'Delivered', value: deliveriesData ? countLabel(summary.sent) : null, sub: emailReady ? null : 'Email not connected' },
               { icon: 'alert', label: 'Failed', value: deliveriesData ? countLabel(summary.failed) : null, tone: summary.failed ? 'focus' : undefined, sub: retryable ? `${countLabel(retryable)} can be retried` : null },
@@ -298,7 +300,7 @@ function NotificationsView() {
 
         <Panel
           title="Deliveries"
-          sub={deliveriesData ? `${countLabel(total)} ${total === 1 ? 'message' : 'messages'}${filtersOn ? ' match these filters' : ''} · last ${rangeShort}, newest first` : null}
+          sub={deliveriesData ? `${countLabel(total)} ${total === 1 ? 'message' : 'messages'}${filtersOn ? (total === 1 ? ' matches these filters' : ' match these filters') : ''} · last ${rangeShort}, newest first` : null}
           bodyClassName={null}
           toolbar={(
             <>
@@ -333,23 +335,27 @@ function NotificationsView() {
                   options={RANGES}
                 />
               </FilterField>
-              {filtersOn ? (
-                <FilterField grow="clear">
-                  <button
-                    type="button"
-                    className="sd-btn sd-btn--ghost"
-                    onClick={() => setUrl({ q: '', status: '', event: '', channel: '', days: '30', page: '1' })}
-                  >
-                    Clear
-                  </button>
-                </FilterField>
-              ) : null}
               <FilterField label="Status" grow="status">
-                <SegTabs label="Status" options={STATUS_FILTERS} value={url.status} onChange={(v) => setUrl({ status: v, page: '1' })} />
+                <SegTabs
+                  label="Status"
+                  options={STATUS_FILTERS}
+                  value={url.status}
+                  onChange={(v) => setUrl({ status: v, page: '1' })}
+                  trailing={filtersOn ? (
+                    <button
+                      type="button"
+                      className="sd-btn sd-btn--ghost sd-btn--sm"
+                      onClick={() => setUrl({ q: '', status: '', event: '', channel: '', days: '30', page: '1' })}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                />
               </FilterField>
             </>
           )}
         >
+          <PageClamp page={page} pageSize={PAGE_SIZE} total={total} onPage={(p) => setUrl({ page: String(p) })} />
           {deliveries.length ? (
             <>
             <div className="sp-table-wrap">
@@ -372,7 +378,7 @@ function NotificationsView() {
                       </td>
                       <td data-label="Recipient">
                         <span className="sa-inst">
-                          <span>{String(row.recipient || '').includes('@') ? row.recipient : (formatIndianPhone(row.recipient) || row.recipient)}</span>
+                          <span><BreakText>{String(row.recipient || '').includes('@') ? row.recipient : (formatIndianPhone(row.recipient) || row.recipient)}</BreakText></span>
                           {row.institution ? <small>{row.institution}</small> : null}
                         </span>
                       </td>

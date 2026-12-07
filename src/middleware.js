@@ -61,6 +61,17 @@ function pass(req, tenant) {
   return res;
 }
 
+/**
+ * D-56: where a redirect sends you depends on your cookies (session + role), so no proxy or CDN may keep it and
+ * send someone else to your portal. Vary: Cookie keys any cache on the cookie; private, no-store forbids keeping it.
+ */
+function redirect(dest) {
+  const res = NextResponse.redirect(dest);
+  res.headers.set('Cache-Control', 'private, no-store');
+  res.headers.set('Vary', 'Cookie');
+  return res;
+}
+
 function homeForRole(role) {
   if (role === 'superadmin') return '/superadmin/dashboard';
   if (role === 'college_admin') return '/admin/dashboard';
@@ -80,7 +91,7 @@ export async function middleware(req) {
   if (LEGACY_LOGIN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     const dest = publicUrl(req, '/auth/login');
     dest.search = req.nextUrl.search;
-    return NextResponse.redirect(dest);
+    return redirect(dest);
   }
 
   if (isPublicPath(pathname)) return pass(req);
@@ -92,16 +103,16 @@ export async function middleware(req) {
   // Legacy B2C paths
   if (pathname.startsWith('/main') || pathname.startsWith('/pricing')) {
     if (session && role) {
-      return NextResponse.redirect(publicUrl(req, homeForRole(role)));
+      return redirect(publicUrl(req, homeForRole(role)));
     }
-    return NextResponse.redirect(publicUrl(req, '/auth/login'));
+    return redirect(publicUrl(req, '/auth/login'));
   }
 
   if (pathname === '/') {
     if (session && role) {
-      return NextResponse.redirect(publicUrl(req, homeForRole(role)));
+      return redirect(publicUrl(req, homeForRole(role)));
     }
-    return NextResponse.redirect(publicUrl(req, '/auth/login'));
+    return redirect(publicUrl(req, '/auth/login'));
   }
 
   const portalGuards = [
@@ -120,17 +131,17 @@ export async function middleware(req) {
       : role === guard.role;
     if (!session || !allowed) {
       if (session && role) {
-        return NextResponse.redirect(publicUrl(req, homeForRole(role)));
+        return redirect(publicUrl(req, homeForRole(role)));
       }
-      return NextResponse.redirect(publicUrl(req, loginForRole()));
+      return redirect(publicUrl(req, loginForRole()));
     }
     return pass(req, tenant);
   }
 
   if (session && role) {
-    return NextResponse.redirect(publicUrl(req, homeForRole(role)));
+    return redirect(publicUrl(req, homeForRole(role)));
   }
-  return NextResponse.redirect(publicUrl(req, '/auth/login'));
+  return redirect(publicUrl(req, '/auth/login'));
 }
 
 export const config = {

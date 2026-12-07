@@ -11,8 +11,19 @@ export function publishedMessage(res) {
   return `${PUBLISHED} ${n} earlier videos for this chapter are now offline.`;
 }
 
-/** 409 = an open change request blocks publishing. */
+export const NEEDS_CHAPTER = 'Link this video to a chapter before publishing. Without a chapter, students cannot see it.';
+
+/** 409 NEEDS_CHAPTER (D-27, merged API): the video is linked to no chapter, so no student would receive it. */
+export function publishNeedsChapter(err) {
+  if (err?.response?.status !== 409) return false;
+  const detail = err?.response?.data?.detail;
+  const text = typeof detail === 'string' ? detail : detail?.code || detail?.message || '';
+  return /NEEDS_CHAPTER|link this video to a chapter/i.test(String(text));
+}
+
+/** 409 = an open change request, or no chapter linked, blocks publishing. */
 export function publishErrorMessage(err) {
+  if (publishNeedsChapter(err)) return apiErrorMessage(err, NEEDS_CHAPTER);
   if (err?.response?.status === 409) return apiErrorMessage(err, OPEN_CHANGE_REQUEST);
   return apiErrorMessage(err, 'Could not publish this chapter.');
 }

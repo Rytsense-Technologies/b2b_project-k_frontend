@@ -10,6 +10,7 @@ import '../styles/portal-modules.css';
 import '../styles/portal-superadmin.css';
 import '../styles/portal-admin.css';
 import '../styles/portal-faculty.css';
+import '../styles/video-timeline.css';
 // Dual-tone accent layer (teal structure + Amber 700 accents) — must stay last.
 import '../styles/quirri-accents.css';
 import '../styles/data-viz.css';

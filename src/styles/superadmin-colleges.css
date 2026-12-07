@@ -37,7 +37,12 @@
 .co-admin-card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .co-admin-n{font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-700)}
 .co-remove{color:var(--color-error);font-size:12px}
-.co-add-admin{min-height:48px}
+/* D-18: icon + label stay on one line */
+.co-add-admin{
+  display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap;
+  min-height:44px;margin-top:8px;padding:0 4px;
+}
+.co-add-admin .sd-i,.co-add-admin svg{flex:none}
 
 @media (max-width:760px){
   .co-uni-filter{flex:1 1 auto}

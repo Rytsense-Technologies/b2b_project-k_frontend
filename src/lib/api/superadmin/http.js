@@ -1,5 +1,7 @@
 import api from '@/lib/axios';
-import { readableValidationParts } from '@/lib/api/errors';
+import { friendlyValidationMessage, readableValidationParts } from '@/lib/api/errors';
+
+export { applyApiFieldErrors, friendlyValidationMessage } from '@/lib/api/errors';
 
 export function unwrap(res) {
   const body = res?.data;
@@ -83,9 +85,13 @@ export function asList(data, fallback = []) {
 /** FastAPI `{ detail: "..." }` or validation array → human message */
 export function apiErrorMessage(err, fallback = 'Something went wrong') {
   const detail = err?.response?.data?.detail;
-  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return friendlyValidationMessage(detail) || detail.trim();
+  }
   if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
-    if (typeof detail.message === 'string' && detail.message.trim()) return detail.message;
+    if (typeof detail.message === 'string' && detail.message.trim()) {
+      return friendlyValidationMessage(detail.message) || detail.message;
+    }
   }
   if (Array.isArray(detail) && detail.length) {
     return readableValidationParts(detail).join('; ') || fallback;

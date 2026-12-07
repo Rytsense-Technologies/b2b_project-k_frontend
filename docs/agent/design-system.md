@@ -235,7 +235,7 @@ Never: orange or green surfaces larger than a button / pill / bar · small orang
 | **Notice** | `.notice.info/.warn/.err/.ok`, `.q-note`, `SectionState` | 6px, 12px 16px, 14/22. Info = Teal 50; others semantic soft + line. Title line Medium. |
 | **Help / topic card** | `.topic` | White card, 20px, title 15 Medium + 12 caption, round Amber 500 go button with Ink chevron. Grid of 3. |
 | **Modal / drawer** | `QuirriModal` → `.overlay` `.modal`; side drawers `.un-drawer` | 16px radius, shadow 3, header H4 + 36px close button, 24px body, Mist footer with actions right (secondary then primary). Drawers: full-height right sheet, Teal 500 hero header, Mist body, white footer. Overlay `rgba(16,34,40,.48)`. |
-| **Empty / loading / error** | `.empty`, `SectionState`, `AdminEmptyModule` | Teal 300 outline icon, H4 title, Body S line ≤48ch, one action. Never fake numbers. |
+| **Empty / loading / error** | `.empty`, `SectionState`, `AdminEmptyModule` | Teal 300 outline icon, H4 title, Body S line ≤48ch, one action. Never fake numbers. Dashboard-card badge (`.ad-empty-ic`, "No one flagged" / "All caught up"): Teal 500 tick in a 40px Teal 50 circle, level with the one-line title, on the card title's left edge (client D-66/D-67). |
 | **Charts** | `PerformanceChart` | Teal 500 line, Amber 500 points, dashed Neutral 100 grid, 12px axis labels, single-series tooltip card (white, shadow 3). |
 
 Legacy aliases (`--blue`, `--violet`, `--sky`, `.pill.blue`) all resolve to teal — do not add new uses.

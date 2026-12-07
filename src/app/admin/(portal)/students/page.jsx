@@ -46,8 +46,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { ROLES } from '@/lib/permissions';
 import { isDeactivated, isPending, statusVariant, userStatusLabel } from '@/lib/admin/userStatus';
 import { isAlreadyPromoted } from '@/lib/admin/promotion';
-import { studentDepartmentChangeSchema, tenantStudentCreateSchema } from '@/lib/validation';
-import { getApiErrorMessage } from '@/lib/api/errors';
+import { formatIndianPhone, studentDepartmentChangeSchema, tenantStudentCreateSchema } from '@/lib/validation';
+import { applyApiFieldErrors, getApiErrorMessage } from '@/lib/api/errors';
+import BreakText from '@/components/shared/BreakText';
 
 const TONE = { red: 'err', amber: 'low', green: 'good', off: 'off' };
 
@@ -83,6 +84,7 @@ function CreateStudentModal({ open, tenantId, departmentOptions, onClose, onSave
     control,
     handleSubmit,
     setValue,
+    setError,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(tenantStudentCreateSchema),
@@ -90,7 +92,8 @@ function CreateStudentModal({ open, tenantId, departmentOptions, onClose, onSave
       first_name: '',
       last_name: '',
       email: '',
-      phone_number: '',
+      // India-only: pre-fill the country code so users type their 10-digit number directly.
+      phone_number: '+91',
       department_id: '',
       course_duration_years: '',
       year_of_study: '',
@@ -129,7 +132,9 @@ function CreateStudentModal({ open, tenantId, departmentOptions, onClose, onSave
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to create student'));
+      if (!applyApiFieldErrors(err, setError, { values })) {
+        toast.error(getApiErrorMessage(err, 'Failed to create student'));
+      }
     } finally {
       setActing(false);
     }
@@ -698,9 +703,11 @@ function StudentsWorkspace() {
           options={STATUS_FILTERS}
           value={url.status}
           onChange={(v) => setUrl({ status: v, page: '1' })}
+          trailing={filtered ? (
+            <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
+          ) : null}
         />
-      ) : null}
-      {filtered ? (
+      ) : filtered ? (
         <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
       ) : null}
     </>
@@ -863,7 +870,7 @@ function StudentsWorkspace() {
                             <span className="pm-av" aria-hidden="true">{initials(name, 'S')}</span>
                             <span>
                               <b>{name}</b>
-                              <small>{user.email}</small>
+                              <small><BreakText>{user.email}</BreakText></small>
                             </span>
                           </button>
                         </td>
@@ -921,7 +928,7 @@ function StudentsWorkspace() {
                             <span className="pm-av" aria-hidden="true">{initials(name, 'S')}</span>
                             <span>
                               <b>{name}</b>
-                              <small>{user.email}</small>
+                              <small><BreakText>{user.email}</BreakText></small>
                             </span>
                           </button>
                         </td>
@@ -1001,7 +1008,7 @@ function StudentsWorkspace() {
               <InfoList
                 items={[
                   { label: 'Email', value: drawerUser.email, full: true },
-                  { label: 'Phone', value: drawerUser.phone_number || drawerUser.phone },
+                  { label: 'Phone', value: formatIndianPhone(drawerUser.phone_number || drawerUser.phone) || null },
                 ]}
               />
             </DrawerSection>

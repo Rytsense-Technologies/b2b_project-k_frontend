@@ -26,6 +26,7 @@ generated:
 # Loop
 1. Published chapters of the student’s college + department (and programme, if set) appear on Home and My subjects. [Content access](/flows/student-content-access.md).
 2. Watch the lecture. Heartbeats `PUT /edu_video/student/watch-progress/{job_id}` store counted `percent` and `watch_complete`. Skip-ahead is `limited: true` — the student must keep watching; the server percent may lag the player.
+   Topics beside the player jump back to anything already watched (never ahead). At a [practice stop](/tables/edu-video-checkpoints.md) the lecture pauses once: answer or skip, not scored.
 3. [Voice tutor](/flows/voice-tutor.md) on that chapter (voice or type-instead). History is chapter-scoped in the UI.
 4. Assessment unlocks only when the set is **approved** and `watch_complete` is true. One attempt. [MCQ](/flows/mcq-approval.md). PDF report after submit.
 5. Progress and Home read the same model (`loadStudentHome`). Leaderboard polls (~15–60 s) and refreshes on `BroadcastChannel('quirri-learning')` after a submit.

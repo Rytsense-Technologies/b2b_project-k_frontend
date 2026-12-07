@@ -22,7 +22,6 @@ import {
   useDebouncedUrlSearch, ACTIVE_FILTERS, activeParam, pageParam, totalOf,
 } from '@/lib/superadmin/listState';
 import { INDIA_COUNTRY } from '@/lib/india';
-import { nextCodeFromList, nextCodeFor } from '@/lib/ids/uniqueSeries';
 import { ROLES } from '@/lib/permissions';
 
 /** 2 of 6,700 -> "<1%" (a used seat never reads as 0%). */
@@ -111,20 +110,11 @@ function CollegesView() {
     reloadTotals().catch(() => {});
   };
 
-  const openCreate = useCallback(async (universityId = '') => {
+  const openCreate = useCallback((universityId = '') => {
     setEditingId(null);
-    let code = nextCodeFor('college', []);
-    try {
-      code = await nextCodeFromList('college', (page, pageSize) => (
-        fetchData(() => collegesApi.list({ page, page_size: pageSize }))
-      ));
-    } catch {
-      /* the API still issues the next free COL-0001 if this preview is stale */
-    }
     setFormDefaults({
       ...EMPTY_FORM,
       university_id: universityId ? String(universityId) : '',
-      code,
     });
     setCollegeModal(true);
   }, []);
@@ -248,9 +238,11 @@ function CollegesView() {
     <ModulePage className="sa-page">
       <ModuleHead
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={() => openCreate(url.university)}>
             <Icon name="plus" size={16} /> Add college
           </button>
+          </>
         )}
       />
 
@@ -329,6 +321,15 @@ function CollegesView() {
               options={ACTIVE_FILTERS}
               value={url.status}
               onChange={(v) => setUrl({ status: v, page: '1' })}
+              trailing={filtersOn ? (
+                <button
+                  type="button"
+                  className="sd-btn sd-btn--ghost sd-btn--sm"
+                  onClick={() => setUrl({ q: '', university: '', status: 'true', near: '', page: '1' })}
+                >
+                  Clear
+                </button>
+              ) : null}
             />
             <button
               type="button"
@@ -338,15 +339,6 @@ function CollegesView() {
             >
               Near seat cap
             </button>
-            {filtersOn ? (
-              <button
-                type="button"
-                className="sd-btn sd-btn--ghost sd-btn--sm"
-                onClick={() => setUrl({ q: '', university: '', status: 'true', near: '', page: '1' })}
-              >
-                Clear
-              </button>
-            ) : null}
           </>
         )}
       >

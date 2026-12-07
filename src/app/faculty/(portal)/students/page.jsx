@@ -37,6 +37,7 @@ import { isUuid } from '@/lib/utils';
 import { useFacultyScope } from '@/hooks/useFacultyScope';
 import { useTabParam, useUrlState } from '@/hooks/useUrlState';
 import { scopeChip, ReadOnlyNote, dayLabel, pct } from '@/components/faculty/facultyKit';
+import BreakText from '@/components/shared/BreakText';
 
 const PAGE_SIZE = 10;
 const STATUS_OPTIONS = [
@@ -427,7 +428,7 @@ export default function FacultyStudentsPage() {
                             <span className="pm-av" aria-hidden="true">{initials(s.name, 'S')}</span>
                             <span>
                               <b>{s.name}</b>
-                              <small>{s.status === 'active' ? s.email : `${s.email} · ${userStatusLabel({ status: s.status })}`}</small>
+                              <small><BreakText>{s.status === 'active' ? s.email : `${s.email} · ${userStatusLabel({ status: s.status })}`}</BreakText></small>
                             </span>
                           </button>
                         </td>

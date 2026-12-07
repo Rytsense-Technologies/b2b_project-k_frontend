@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailField, FIELD_RULES, passwordField, personNameField, phoneField } from '../fields';
+import { emailField, FIELD_RULES, passwordField, personNameField, phoneField, verificationCodeField } from '../fields';
 
 export const settingsProfileSchema = z.object({
   first_name: personNameField('First name'),
@@ -24,3 +24,13 @@ export const settingsPasswordSchema = z
     message: 'New passwords do not match',
     path: ['confirm_password'],
   });
+
+/** D-26: the owner confirms the address an administrator asked for (POST /auth/me/email/confirm). */
+export const settingsConfirmEmailSchema = z.object({
+  email: emailField('New email'),
+  code: verificationCodeField('Code'),
+  current_password: z
+    .string({ error: 'Enter your current password' })
+    .min(1, 'Enter your current password')
+    .max(FIELD_RULES.password.max, `Password must be ${FIELD_RULES.password.max} characters or fewer`),
+});

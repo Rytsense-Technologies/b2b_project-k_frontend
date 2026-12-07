@@ -18,6 +18,7 @@ import { apiErrorMessage } from '@/lib/api/superadmin/http';
 import { userStatusLabel } from '@/lib/admin/userStatus';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useFacultyScope } from '@/hooks/useFacultyScope';
+import BreakText from '@/components/shared/BreakText';
 
 const TONE = { active: 'sp-pill--good', pending_activation: 'sp-pill--low', deactivated: 'sp-pill--off' };
 
@@ -76,7 +77,14 @@ function StaffList({ scope }) {
         title="Staff"
         sub={data ? `${countLabel(shown.length)} shown · your College Admin adds staff and assigns subjects` : 'Your College Admin adds staff and assigns subjects.'}
         bodyClassName={null}
-        toolbar={<SearchBox placeholder="Search name, email or subject…" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        toolbar={(
+          <>
+            <SearchBox placeholder="Search name, email or subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {needle ? (
+              <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => setSearch('')}>Clear</button>
+            ) : null}
+          </>
+        )}
       >
         {first ? <div className="sp-panel-b"><SectionState title="Loading staff…" /></div> : null}
         {data && !shown.length ? <div className="sp-panel-b"><SectionState title="No staff match">Try another name or subject.</SectionState></div> : null}
@@ -98,7 +106,7 @@ function StaffList({ scope }) {
                     <td>
                       <div className="pm-person">
                         <span className="pm-av" aria-hidden="true">{initials(u.name, 'F')}</span>
-                        <div><b>{u.name}</b><small>{u.email}</small></div>
+                        <div><b>{u.name}</b><small><BreakText>{u.email}</BreakText></small></div>
                       </div>
                     </td>
                     <td data-label="Role">{u.role === 'hod' ? 'HOD' : 'Faculty'}</td>

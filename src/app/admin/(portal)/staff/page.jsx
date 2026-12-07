@@ -44,8 +44,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { ROLES } from '@/lib/permissions';
 import { canManageUser } from '@/lib/auth/rbac';
 import { isDeactivated, isPending, statusVariant, userStatusLabel } from '@/lib/admin/userStatus';
-import { tenantFacultyCreateSchema } from '@/lib/validation';
-import { getApiErrorMessage } from '@/lib/api/errors';
+import { formatIndianPhone, tenantFacultyCreateSchema } from '@/lib/validation';
+import { applyApiFieldErrors, getApiErrorMessage } from '@/lib/api/errors';
+import TeachingLoadFields from '@/components/shared/TeachingLoadFields';
+import HodReplaceConfirm from '@/components/shared/HodReplaceConfirm';
+import BreakText from '@/components/shared/BreakText';
 
 const STAFF_ROLE_OPTIONS = [
   { value: ROLES.FACULTY, label: 'Faculty' },
@@ -99,6 +102,7 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
   const {
     control,
     handleSubmit,
+    setValue,
     setError,
     clearErrors,
     watch,
@@ -109,11 +113,16 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
       first_name: '',
       last_name: '',
       email: '',
-      phone_number: '',
+      // India-only: pre-fill the country code so users type their 10-digit number directly.
+      phone_number: '+91',
       role: ROLES.FACULTY,
       department_id: '',
+      programme_id: '',
+      course_duration_years: '',
       assigned_years: '',
       assigned_semesters: '',
+      load_programmes: [],
+      replace_hod: false,
     },
     mode: 'onBlur',
   });
@@ -125,14 +134,17 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
     if (!isHod || deptValue) clearErrors('department_id');
   }, [isHod, deptValue, clearErrors]);
 
+  // D-07: the chosen department may already have a head.
+  const pickedDept = isHod ? departmentOptions.find((d) => d.value === deptValue) : null;
+  useEffect(() => { setValue('replace_hod', false); }, [deptValue, isHod, setValue]);
+
   const onCreate = handleSubmit(async (values) => {
     if (!tenantId) {
       toast.error('Your college tenant is missing from this session. Sign in again.');
       return;
     }
-    // An HOD heads one department, so they must be placed in it.
-    if (values.role === ROLES.HOD && !values.department_id) {
-      setError('department_id', { type: 'required', message: 'Choose the department this HOD will head' });
+    if (pickedDept?.hodName && !values.replace_hod) {
+      setError('department_id', { type: 'head', message: `${pickedDept.hodName} already heads this department. Tick the box to replace them, or choose another department.` });
       return;
     }
     setActing(true);
@@ -141,6 +153,7 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
         ...values,
         department_id: values.department_id || undefined,
         phone_number: values.phone_number || undefined,
+        course_duration_years: values.course_duration_years || undefined,
         assigned_years: values.assigned_years || undefined,
         assigned_semesters: values.assigned_semesters || undefined,
         role: values.role || ROLES.FACULTY,
@@ -148,13 +161,15 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
       });
       toast.success(
         values.role === ROLES.HOD
-          ? 'HOD created — activation link sent'
+          ? 'HOD created — department assigned and activation link sent'
           : 'Faculty created — activation link sent',
       );
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to create staff member'));
+      if (!applyApiFieldErrors(err, setError, { values })) {
+        toast.error(getApiErrorMessage(err, 'Failed to create staff member'));
+      }
     } finally {
       setActing(false);
     }
@@ -240,26 +255,20 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
               )}
             />
           </div>
+          <HodReplaceConfirm
+            headName={pickedDept?.hodName}
+            departmentName={pickedDept?.label}
+            checked={watch('replace_hod')}
+            onChange={(v) => { setValue('replace_hod', v); if (v) clearErrors('department_id'); }}
+          />
         </FormSection>
-        <FormSection n={3} title="Teaching scope" sub="Optional. Assign the exact subjects they teach from the Staff list after creating the account.">
-          <div className="grid2">
-            <QuirriRHFField
-              control={control}
-              name="assigned_years"
-              fieldType="search"
-              label="Assigned years"
-              placeholder="e.g. 1, 2, 3"
-              hint="Optional — comma-separated year numbers (1–8)."
-            />
-            <QuirriRHFField
-              control={control}
-              name="assigned_semesters"
-              fieldType="search"
-              label="Assigned semesters"
-              placeholder="e.g. 5, 6"
-              hint="Optional — comma-separated semester numbers (1–16)."
-            />
-          </div>
+        <FormSection n={3} title="Teaching scope" sub="Optional. Years and semesters are capped by the selected programme. Assign exact subjects from the Staff list after creating the account.">
+          <TeachingLoadFields
+            control={control}
+            setValue={setValue}
+            departmentId={deptValue}
+            idPrefix="staff-teach"
+          />
         </FormSection>
         {Object.keys(errors).length > 0 ? (
           <div className="hint field-error" role="alert">
@@ -325,6 +334,7 @@ function StaffWorkspace() {
     () => asList(deptData, []).map((d) => ({
       value: d.id,
       label: d.code ? `${d.name} (${d.code})` : d.name,
+      hodName: d.hod_name || null,
     })),
     [deptData],
   );
@@ -495,9 +505,11 @@ function StaffWorkspace() {
     <ModulePage className="ad-page">
       <ModuleHead
         actions={(
+          <>
           <button type="button" className="sd-btn sd-btn--amber" onClick={() => setCreateOpen(true)}>
             <Icon name="plus" size={16} /> Add staff
           </button>
+          </>
         )}
       />
 
@@ -557,10 +569,15 @@ function StaffWorkspace() {
                 placeholder="All departments"
                 options={departmentOptions}
               />
-              <SegTabs label="Filter by status" options={STATUS_FILTERS} value={url.status} onChange={(v) => setUrl({ status: v, page: '1' })} />
-              {filtered ? (
-                <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
-              ) : null}
+              <SegTabs
+                label="Filter by status"
+                options={STATUS_FILTERS}
+                value={url.status}
+                onChange={(v) => setUrl({ status: v, page: '1' })}
+                trailing={filtered ? (
+                  <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={clearFilters}>Clear</button>
+                ) : null}
+              />
             </>
           )}
         >
@@ -623,7 +640,7 @@ function StaffWorkspace() {
                             <span className="pm-av" aria-hidden="true">{initials(name, 'F')}</span>
                             <span>
                               <b>{name}</b>
-                              <small>{user.email}</small>
+                              <small><BreakText>{user.email}</BreakText></small>
                             </span>
                           </button>
                         </td>
@@ -746,7 +763,7 @@ function StaffWorkspace() {
               <InfoList
                 items={[
                   { label: 'Email', value: drawerUser.email, full: true },
-                  { label: 'Phone', value: drawerUser.phone_number || drawerUser.phone },
+                  { label: 'Phone', value: formatIndianPhone(drawerUser.phone_number || drawerUser.phone) || null },
                 ]}
               />
             </DrawerSection>

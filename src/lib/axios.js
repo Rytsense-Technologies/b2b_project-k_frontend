@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiBaseUrl } from './apiConfig';
 import { handleSessionExpired } from './sessionExpiry';
+import { isSessionChanged, reconcileSession, sessionHeaders } from './auth/sessionSync';
 
 const api = axios.create({
   baseURL: getApiBaseUrl(),
@@ -11,6 +12,8 @@ const api = axios.create({
 // Ensure correct base URL at request time (handles prod host + old builds without env).
 api.interceptors.request.use((config) => {
   config.baseURL = getApiBaseUrl();
+  // D-33: names the account this page was opened for, so it can never write as another one.
+  Object.entries(sessionHeaders(config.url || '')).forEach(([k, v]) => { config.headers[k] = v; });
   return config;
 });
 
@@ -40,6 +43,11 @@ api.interceptors.response.use(
   (res) => res,
   async (err) => {
     const orig = err.config;
+
+    if (isSessionChanged(err.response?.status, err.response?.data?.detail)) {
+      reconcileSession();
+      return Promise.reject(err);
+    }
 
     if (err.response?.status === 401 && !orig._retry && !isAuthEndpoint(orig.url)) {
       orig._retry = true;

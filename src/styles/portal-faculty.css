@@ -30,8 +30,13 @@
 .fa-row .sp-row-meta{gap:4px 16px;margin-top:2px;color:var(--muted-2)}
 .fa-row .sp-row-meta .sd-i{color:var(--teal-500)}
 .fa-row-status{display:flex;align-items:center;min-width:136px}
-.fa-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.fa-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .fa-row-actions a.un-icon-btn{text-decoration:none}
+/* D-27: unlinked chapter — visible (not tip-only) before Publish */
+.fa-unlink-note{color:var(--accent-text);font-weight:500}
+.fa-unlink-note .sd-i{color:var(--accent-text)}
+.fa-unlink-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:280px}
+.fa-unlink-why{margin:0;max-width:28ch;font-size:12px;line-height:18px;color:var(--muted-2);text-align:right}
 .fa-status-stack{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .fa-progress{display:inline-flex;align-items:center;gap:8px}
 .fa-progress-bar{display:block;width:96px;height:6px;border-radius:var(--radius-full);background:var(--neutral-100);overflow:hidden}
@@ -128,7 +133,11 @@
 .fa-plan .edu-plan-scene.is-active .sp-chapter-n{background:var(--teal-500);color:var(--neutral-0)}
 .fa-plan .edu-plan-scene .sp-chapter-n{margin-top:2px}
 .fa-plan-scene-copy{display:flex;flex-direction:column;min-width:0;flex:1}
-.fa-plan .edu-plan-scene-t{font-size:14px;line-height:22px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* D-40 FE: wrap full phrase (2 lines) instead of mid-phrase ellipsis on slide titles */
+.fa-plan .edu-plan-scene-t{
+  font-size:14px;line-height:22px;font-weight:500;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:normal;
+}
 .fa-plan .edu-plan-scene-type{font-size:12px;line-height:18px;color:var(--muted-2);text-transform:none;letter-spacing:0}
 .fa-plan .edu-plan-detail{border:0;border-radius:0;padding:0;background:transparent;max-height:none;overflow:visible;display:flex;flex-direction:column;gap:16px;min-width:0}
 .fa-plan .edu-plan-detail-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0}
@@ -189,6 +198,7 @@
   .fa-plan .edu-plan-scene{flex:none;width:208px}
 }
 @media (max-width:760px){
+  .fa-err{display:block;overflow:visible;-webkit-line-clamp:none} /* a phone has no hover tip: the whole reason is read here */
   .fa-row{grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px}
   .fa-row-status{grid-column:2 / -1;min-width:0}
   .fa-row-actions{grid-column:1 / -1;min-width:0}
@@ -428,7 +438,9 @@
 }
 .q-app-shell .modal .fa-loading{box-shadow:none;background:var(--teal-50);border-radius:var(--radius-card)}
 .q-app-shell .fa-page .sp-panel > .ad-empty{padding:var(--qs-card-pad,24px)}
-.q-app-shell .fa-page .ad-empty-ic{border-radius:50%;background:var(--teal-50);color:var(--teal-500)}
+/* D-36: circular badge inherits admin optical centering for the tick */
+.q-app-shell .fa-page .ad-empty-ic{border-radius:50%;background:var(--teal-50);color:var(--teal-500);display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.q-app-shell .fa-page .ad-empty-ic .sd-i{display:block;transform:translateY(0.5px)}
 @media (max-width:760px){.q-app-shell .fa-page .sp-panel > .ad-empty{padding:16px}}
 
 /* Dashboard hero side (white card): count rows link to the matching review list. */
@@ -471,3 +483,6 @@
 .q-faculty .as-avatar{background:var(--teal-500);color:var(--neutral-0)}
 .q-faculty .ad-analytics{gap:var(--qs-section,32px)}
 .q-faculty .ad-analytics .dv-grid{gap:var(--qs-gap,24px)}
+/* New-tab player extras (D-68): white panels on the dark page so the controls stay readable. */
+.wv-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.wv-panel{padding:16px;border-radius:var(--radius-card);background:var(--neutral-0);color:var(--ink);min-width:0}

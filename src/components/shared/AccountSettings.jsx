@@ -1,7 +1,7 @@
 'use client';
 
 import '@/styles/account-settings.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -24,15 +24,18 @@ import {
   initials,
 } from '@/components/shared/module-ui';
 import { settingsApi, fetchData } from '@/lib/api/superadmin/modules';
-import { apiErrorMessage } from '@/lib/api/superadmin/http';
+import { apiErrorMessage, applyApiFieldErrors, unwrap } from '@/lib/api/superadmin/http';
 import { syncSessionUser } from '@/lib/auth/syncSessionUser';
+import { EMAIL_CHANGED_MESSAGE, confirmErrorField, pendingChangeOf } from '@/lib/auth/emailChange';
 import { titleCase } from '@/lib/student/learning';
 import {
   settingsProfileSchema,
   settingsPasswordSchema,
+  settingsConfirmEmailSchema,
   FIELD_RULES,
   formatIndianPhone,
 } from '@/lib/validation';
+import { editResolver, onlyTouched } from '@/lib/validation/editResolver';
 
 const ROLE_LABEL = {
   superadmin: 'Super Admin',
@@ -128,6 +131,123 @@ function RecentSignIns({ email }) {
   );
 }
 
+const EMPTY_CONFIRM = { email: '', code: '', current_password: '' };
+
+/**
+ * D-26: an administrator asked to change this account's e-mail. Nothing changes until the owner types the new
+ * address, the code mailed to it and their password. Success ends every session (`onConfirmed` signs out here).
+ */
+function EmailChangeConfirm({ pending, onConfirmed }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(settingsConfirmEmailSchema),
+    defaultValues: EMPTY_CONFIRM,
+    mode: 'onBlur',
+  });
+
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    reset(EMPTY_CONFIRM);
+  };
+
+  const onConfirm = handleSubmit(async (values) => {
+    setBusy(true);
+    try {
+      await fetchData(() => settingsApi.confirmEmail(values));
+      setOpen(false);
+      onConfirmed();
+    } catch (err) {
+      const field = confirmErrorField(err);
+      if (field) setError(field[0], { type: 'server', message: field[1] }, { shouldFocus: true });
+      else toast.error(apiErrorMessage(err, 'Could not confirm your new email. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  return (
+    <>
+      <div className="as-rows">
+        <div className="as-row">
+          <span className="as-row-ic" aria-hidden="true"><Icon name="send" size={18} /></span>
+          <div className="as-row-main">
+            <b>New email waiting for you to confirm</b>
+            <span>
+              An administrator asked to change your sign-in email to {pending.email}. We sent a 6-digit code there.
+              Your email stays the same until you confirm it.
+            </span>
+          </div>
+          <button type="button" className="sd-btn sd-btn--amber" onClick={() => setOpen(true)}>
+            Confirm new email
+          </button>
+        </div>
+      </div>
+      <QuirriModal
+        open={open}
+        onClose={close}
+        busy={busy}
+        title="Confirm your new email"
+        crumb="After confirming you'll sign in again on every device, with the new email."
+        footer={(
+          <>
+            <button type="button" className="sd-btn sd-btn--ghost" onClick={close} disabled={busy}>Cancel</button>
+            <div className="right">
+              <button type="button" className="sd-btn sd-btn--amber" onClick={onConfirm} disabled={busy}>
+                {busy ? 'Confirming…' : 'Confirm email'}
+              </button>
+            </div>
+          </>
+        )}
+      >
+        <form onSubmit={onConfirm} noValidate className="as-pw-form">
+          <QuirriRHFField
+            control={control}
+            id="confirm_email_address"
+            name="email"
+            fieldType="email"
+            label="New email address"
+            hint="Type the new address to show it is yours."
+          />
+          <QuirriRHFField
+            control={control}
+            id="confirm_email_code"
+            name="code"
+            fieldType="verificationCode"
+            label="Code"
+            hint={`The 6-digit code we sent to ${pending.email}.`}
+          />
+          <QuirriField label="Current password" htmlFor="confirm_email_password">
+            <PasswordInput
+              id="confirm_email_password"
+              register={{
+                ...register('current_password'),
+                'aria-invalid': Boolean(errors.current_password),
+                'aria-describedby': errors.current_password ? 'confirm_email_password-error' : undefined,
+              }}
+              autoComplete="current-password"
+              inputClassName={errors.current_password ? 'invalid' : ''}
+              maxLength={FIELD_RULES.password.max}
+            />
+            {errors.current_password ? (
+              <div id="confirm_email_password-error" className="hint field-error" role="alert">{errors.current_password.message}</div>
+            ) : null}
+          </QuirriField>
+          <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        </form>
+      </QuirriModal>
+    </>
+  );
+}
+
 /**
  * Self-service account page shared by every portal (settings-plan.md, 22 Oct 2026).
  * Tabs: Profile · Security · Notifications.
@@ -164,14 +284,17 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
   // Tab in ?tab= so Back returns to the previous tab and links can open a tab directly.
   const [tab, setTab] = useTabParam(tabs.map((t) => t.value), 'profile');
 
+  const loaded = useRef(EMPTY_PROFILE);
   const {
     control,
     handleSubmit,
+    getValues,
     reset,
     watch,
+    setError,
     formState: { isDirty, isValid },
   } = useForm({
-    resolver: zodResolver(settingsProfileSchema),
+    resolver: editResolver(settingsProfileSchema, () => loaded.current),
     defaultValues: EMPTY_PROFILE,
     mode: 'onChange',
   });
@@ -205,6 +328,7 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
       phone: formatIndianPhone(user?.phone_number ?? user?.phone ?? user?.mobile ?? ''),
     };
     setSaved(profile);
+    loaded.current = profile;
     reset(profile);
   };
 
@@ -213,6 +337,19 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
     if (me) applyUser(me);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the server copy changes
   }, [me]);
+
+  // D-26: a new address an administrator asked for, waiting for this owner to confirm it.
+  const [pendingChange, setPendingChange] = useState(null);
+  const meEmail = me?.email;
+  useEffect(() => {
+    if (!meEmail) return undefined;
+    let live = true;
+    settingsApi.pendingEmail()
+      .then((res) => { if (live) setPendingChange(pendingChangeOf(unwrap(res))); })
+      // Nothing to confirm is the safe reading: the page works without it.
+      .catch(() => { if (live) setPendingChange(null); });
+    return () => { live = false; };
+  }, [meEmail]);
 
   const retryLoad = () => { scope?.reload?.().catch(() => {}); };
 
@@ -226,11 +363,11 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
     if (loadError || missingName) return;
     setSaving(true);
     try {
-      const raw = await fetchData(() => settingsApi.update({
+      const raw = await fetchData(() => settingsApi.update(onlyTouched({
         first_name: values.first_name,
         last_name: values.last_name,
         phone_number: values.phone,
-      }));
+      }, { ...getValues(), phone_number: getValues('phone') }, { ...loaded.current, phone_number: loaded.current.phone }, ['first_name', 'last_name', 'phone_number'])));
       const user = raw?.user ?? raw;
       if (user && typeof user === 'object') {
         applyUser({ ...saved, ...user, email: user.email ?? saved.email });
@@ -239,11 +376,20 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
       toast.success('Your changes are saved.');
       scope?.reload?.({ silent: true }).catch(() => {});
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not save your changes. Please try again.'));
+      // A refused phone number comes back as one 422 sentence: show it under the field.
+      if (!applyApiFieldErrors(err, setError, { values, phoneField: 'phone' })) {
+        toast.error(apiErrorMessage(err, 'Could not save your changes. Please try again.'));
+      }
     } finally {
       setSaving(false);
     }
   });
+
+  /** The new address is confirmed: the server ended every session, this one included. */
+  const onEmailConfirmed = () => {
+    toast.success(EMAIL_CHANGED_MESSAGE);
+    signOutHere();
+  };
 
   const closePw = () => {
     if (pwSaving) return;
@@ -340,7 +486,7 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
                     name="email"
                     fieldType="email"
                     label="Email address"
-                    hint="Your sign-in email can't be changed."
+                    hint="Only an administrator can change it. You then confirm the new address here."
                     disabled
                   />
                 </div>
@@ -355,6 +501,7 @@ export default function AccountSettings({ notificationsTab = null, extraTabs = [
                 </button>
               </div>
             </form>
+            {pendingChange ? <EmailChangeConfirm pending={pendingChange} onConfirmed={onEmailConfirmed} /> : null}
           </section>
 
           <section className="sp-panel as-card" aria-labelledby="as-access-h" aria-busy={scope?.loading || undefined}>

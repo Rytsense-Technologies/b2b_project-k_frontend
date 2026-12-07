@@ -82,3 +82,9 @@
 .an-reason{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--accent-text,#b45309)}
 .an-reason .un-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .an-count{font-size:14px;font-weight:500;color:var(--sb-teal,#14606e);font-variant-numeric:tabular-nums}
+
+/* D-15: nine report columns with long names fit a 1150px laptop without sideways scroll. */
+@media (min-width:761px) and (max-width:1280px){
+  .app.q-app-shell .rp-page .sp-table.rp-table :is(th,td){padding-left:8px;padding-right:8px}
+  .app.q-app-shell .rp-page .sp-table.rp-table :is(th,td):first-child{padding-left:16px}
+}

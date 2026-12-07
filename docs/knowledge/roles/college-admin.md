@@ -31,7 +31,7 @@ updated:
 
 # Can
 - Departments + HOD; programmes / semesters / subjects / chapters of their college ([academic structure](/flows/academic-structure-setup.md)).
-- Add students one by one or CSV ([bulk import](/flows/bulk-student-import.md)); change department ([department change](/flows/student-department-change.md)); add faculty / HOD; assign staff to subjects ([subject_staff](/tables/subject-staff.md)).
+- Add students one by one or from Excel/CSV (bulk import (not released)); change department ([department change](/flows/student-department-change.md)); add faculty / HOD; assign staff to subjects ([subject_staff](/tables/subject-staff.md)).
 - Upload chapter material, review the plan, render, link to a chapter, **send to HOD**, regenerate from reviewer edits, dismiss change requests ([content review](/flows/content-review-loop.md)). **Cannot publish** (403).
 - Generate / approve MCQs ([MCQ](/flows/mcq-approval.md)).
 - College analytics + reports locked to their college ([analytics](/flows/analytics-and-reports.md)); own college's notification log and tenant-scope rules.
