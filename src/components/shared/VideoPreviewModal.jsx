@@ -5,6 +5,7 @@ import QuirriModal from '@/components/superadmin/QuirriModal';
 import { Icon } from '@/components/student/ui';
 import RefreshingVideo from '@/components/shared/RefreshingVideo';
 import TopicMarkers from '@/components/shared/TopicMarkers';
+import { CaptionsButton, CaptionsTrack, CaptionsTranscript, CaptionWords, useCaptions } from '@/components/shared/VideoCaptions';
 import { eduVideoApi } from '@/lib/api/admin/eduVideo';
 
 /**
@@ -32,6 +33,13 @@ export default function VideoPreviewModal({ open, onClose, title, src, jobId }) 
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [open, src]);
+  // Captions only with a job id (D-68 phase 1); a caller without one gets the player as before.
+  const captions = useCaptions(open ? jobId || null : null, videoRef, { player: open && src && !failed ? src : null });
+  const seek = (s) => {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime = s;
+    videoRef.current.play?.().catch(() => {});
+  };
   useEffect(() => {
     setMarkers([]);
     setTime(0);
@@ -50,19 +58,27 @@ export default function VideoPreviewModal({ open, onClose, title, src, jobId }) 
       ) : src ? (
         <div className="fa-video">
           <div className="fa-video-stage">
-            <RefreshingVideo ref={videoRef} controls autoPlay src={src} onError={() => setFailed(true)} onTimeUpdate={(e) => setTime(Math.floor(e.currentTarget.currentTime))}>
+            <RefreshingVideo
+              ref={videoRef}
+              controls
+              autoPlay
+              src={src}
+              onError={() => setFailed(true)}
+              onTimeUpdate={(e) => setTime(Math.floor(e.currentTarget.currentTime))}
+              onLoadedData={captions.onLoadedData}
+            >
+              <CaptionsTrack captions={captions} />
               Your browser does not support embedded video playback.
             </RefreshingVideo>
           </div>
-          <TopicMarkers
-            markers={markers}
-            time={time}
-            onSeek={(s) => {
-              if (!videoRef.current) return;
-              videoRef.current.currentTime = s;
-              videoRef.current.play?.().catch(() => {});
-            }}
-          />
+          <CaptionWords captions={captions} videoRef={videoRef} />
+          {captions.hasCaptions ? (
+            <div className="vc-bar">
+              <CaptionsButton captions={captions} />
+              <CaptionsTranscript captions={captions} videoRef={videoRef} onSeek={seek} />
+            </div>
+          ) : null}
+          <TopicMarkers markers={markers} time={time} onSeek={seek} />
           {href ? (
             <div className="fa-video-foot">
               <span><Icon name="info" size={16} /> Want a bigger view? Open it in a new tab.</span>

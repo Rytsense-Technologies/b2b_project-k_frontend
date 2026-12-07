@@ -128,6 +128,23 @@ describe('voice tutor quota and size errors', async () => {
     // a normal end is not an error; a tutor that vanished without a word keeps the old message
     expect(tutorLeftError('student_goodbye')).toBe(null);
     expect(tutorLeftError('time_limit')).toBe(null);
+    // silence: say why the call ended instead of "the tutor left"
+    const idle = tutorLeftError('idle_timeout');
+    expect(idle.message).toBe('The call ended because we didn’t hear you. Check your microphone and start again.');
+    expect(idle.title).not.toMatch(/left the session/);
     expect(tutorLeftError(null).title).toBe('The tutor left the session');
+  });
+});
+
+describe('titleIfNotAQuestion (D-76)', () => {
+  it('hides a title that only repeats a question and keeps a name the student chose', async () => {
+    const { titleIfNotAQuestion } = await import('./voiceQna');
+    const turns = [{ question: 'What is a compiler and how does it differ from an interpreter in Java programs?' }];
+    expect(titleIfNotAQuestion('What is a compiler and how does it differ from an interp…', turns)).toBe('');
+    expect(titleIfNotAQuestion('what is a compiler and how does it differ from an interpreter in java programs?', turns)).toBe('');
+    expect(titleIfNotAQuestion('Exam revision', turns)).toBe('Exam revision');
+    expect(titleIfNotAQuestion('கம்பைலர் என்றால் என்ன...', [{ question: 'கம்பைலர் என்றால் என்ன?' }])).toBe('');
+    expect(titleIfNotAQuestion('', turns)).toBe('');
+    expect(titleIfNotAQuestion('Anything', [])).toBe('Anything');
   });
 });

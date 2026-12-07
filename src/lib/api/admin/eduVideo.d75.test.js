@@ -13,7 +13,7 @@ describe('uploadTooLargeMessage', () => {
   });
   it('falls back to the size sentence for the proxy answer, empty or odd bodies', () => {
     for (const d of ['The request is too large. Please shorten it and try again.', '', undefined, { x: 1 }, 'x'.repeat(300)]) {
-      expect(uploadTooLargeMessage(d)).toBe('The upload is too large. Keep all documents together under 50 MB.');
+      expect(uploadTooLargeMessage(d)).toBe('The file is too large.');
     }
   });
   it('knows the page limit the API enforces', () => {

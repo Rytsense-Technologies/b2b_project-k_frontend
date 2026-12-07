@@ -50,3 +50,25 @@
 .vt-items .vt-warn{color:var(--color-error)}
 .vt-item-actions,.vt-opt-row{display:flex;gap:8px;align-items:center}
 .vt-opt-row .sd-input{flex:1;min-width:0}
+
+/* Captions, word highlighting and the phrase transcript of every player (D-68). */
+.vc-words{min-height:48px;padding:12px 16px;border-radius:var(--radius-card,8px);background:var(--neutral-0);border:1px solid var(--line-soft);font-size:16px;line-height:26px;color:var(--ink);overflow-wrap:anywhere;text-align:center}
+.vc-words span{border-radius:4px;padding:0 1px}
+.vc-words .is-now{background:var(--teal-50);color:var(--teal-700);font-weight:500;box-shadow:inset 0 -2px 0 var(--teal-500)}
+.vc-words.is-dark{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:var(--neutral-0)}
+.vc-words.is-dark .is-now{background:var(--neutral-0);color:var(--teal-900);box-shadow:none}
+.vc-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;min-width:0}
+.vc-tr{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.vc-tr > div{width:100%}
+.vc-tr-list{list-style:none;margin:0;padding:4px;display:flex;flex-direction:column;gap:2px;max-height:280px;overflow:auto;position:relative;border:1px solid var(--line-soft);border-radius:var(--radius-card,8px);background:var(--neutral-0)}
+.vc-tr-lock{padding:8px 12px 0}
+.vc-phrase{width:100%;min-height:44px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;padding:8px 12px;border:0;border-left:3px solid transparent;border-radius:var(--radius-control,6px);background:transparent;color:var(--ink);font:inherit;font-size:14px;line-height:22px;text-align:left;cursor:pointer}
+.vc-phrase:hover{background:var(--mist)}
+.vc-phrase:focus-visible{outline:2px solid var(--teal-500);outline-offset:-2px}
+.vc-phrase[aria-current="true"]{background:var(--teal-50);border-left-color:var(--teal-500);color:var(--teal-700);font-weight:500}
+.vc-phrase[aria-disabled="true"]{cursor:not-allowed;color:var(--muted-2);background:transparent}
+.vc-phrase-t{overflow-wrap:anywhere}
+.sl-stage-col > .vc-tr{padding:0 4px}
+@media (max-width:640px){
+  .vc-words{font-size:15px;line-height:24px;padding:8px 12px}
+}

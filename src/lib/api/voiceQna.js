@@ -77,6 +77,15 @@ const NORMAL_END = new Set(['student_goodbye', 'idle_timeout', 'time_limit']);
  * tutor is unavailable now and that typing works; a tutor that left with no reason keeps the "left the session" message.
  */
 export function tutorLeftError(reason) {
+  // The tutor heard nothing for ~20 s (10 s, a reminder, 10 s more) and ended the call; muted time counts too.
+  if (reason === 'idle_timeout') {
+    return {
+      kind: 'idle',
+      title: 'The call ended',
+      message: 'The call ended because we didn’t hear you. Check your microphone and start again.',
+      retry: true,
+    };
+  }
   if (NORMAL_END.has(reason)) return null;
   if (reason === 'service_unavailable' || reason === 'service_error' || reason === 'startup_failed') {
     return {
@@ -216,3 +225,22 @@ export const voiceQnaApi = {
     return request(`/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE' });
   },
 };
+
+/** Lower-case, single-spaced, without a trailing "…" / "..." — for comparing a title with a question. */
+function sameText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim().replace(/(…|\.{3})$/, '').trim().toLocaleLowerCase();
+}
+
+/**
+ * D-76: the Transcript heading shows the conversation's title only when the student named it. An unnamed conversation is titled
+ * with (the start of) its first question, which the question bubble already shows, so that title is left out.
+ */
+export function titleIfNotAQuestion(title, turns = []) {
+  const name = sameText(title);
+  if (!name) return '';
+  const copy = (turns || []).some((turn) => {
+    const question = sameText(turn?.question);
+    return question && (question === name || question.startsWith(name));
+  });
+  return copy ? '' : String(title).trim();
+}

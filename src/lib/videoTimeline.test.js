@@ -57,7 +57,8 @@ describe('the student page', () => {
     expect(page).toContain('onLoadedMetadata={onLoaded}');
     expect(page).toContain('if (!watching || !loaded || loadFailed || !activeJob?.job_id) return undefined;');
     expect(page).toContain('Math.min(playTime, maxWatchedRef.current)');
-    expect(page).toMatch(/hasCaptions, watching, loadFailed, attempt\]/);
+    // captions move to the new player after a retry (the shared hook follows `player`, which carries the attempt)
+    expect(page).toContain("player: watching && !loadFailed ? `${activeJobId}-${attempt}` : null");
   });
 
   it('leaves full screen for the question and goes back when it is done', () => {

@@ -1,10 +1,12 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import QuirriLogo from '@/components/superadmin/QuirriLogo';
 import RefreshingVideo from '@/components/shared/RefreshingVideo';
+import TopicMarkers from '@/components/shared/TopicMarkers';
+import { CaptionsButton, CaptionsTrack, CaptionsTranscript, CaptionWords, useCaptions } from '@/components/shared/VideoCaptions';
 import { eduVideoApi } from '@/lib/api/admin/eduVideo';
 
 /**
@@ -20,9 +22,27 @@ function WatchVideo() {
   const title = useSearchParams().get('title') || 'Chapter video';
   const id = Array.isArray(jobId) ? jobId[0] : jobId;
   const [failed, setFailed] = useState(false);
+  const valid = JOB_ID.test(id || '');
+  const videoRef = useRef(null);
+  const [markers, setMarkers] = useState([]);
+  const [time, setTime] = useState(0);
+  // Captions and topics, as in the preview window (D-68). Neither delays the video; without them nothing is shown.
+  const captions = useCaptions(valid && !failed ? id : null, videoRef, { player: valid && !failed ? id : null });
+  useEffect(() => {
+    setMarkers([]);
+    if (!valid) return undefined;
+    let alive = true;
+    eduVideoApi.timeline(id).then((d) => { if (alive) setMarkers(d?.markers || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, [id, valid]);
+  const seek = (s) => {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime = s;
+    videoRef.current.play?.().catch(() => {});
+  };
 
   // Unknown id, another college's video, unpublished, or the file is gone: the API answers alike, so one message (D-22).
-  if (failed || !JOB_ID.test(id || '')) {
+  if (failed || !valid) {
     return (
       <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16, background: 'var(--canvas, #EEF0F0)' }}>
           <div
@@ -51,10 +71,35 @@ function WatchVideo() {
     <main className="wv-page">
       <h1 className="wv-title">{title}</h1>
       <div className="wv-stage">
-        <RefreshingVideo controls autoPlay src={eduVideoApi.getDownloadUrl(id)} onError={() => setFailed(true)}>
+        <RefreshingVideo
+          ref={videoRef}
+          controls
+          autoPlay
+          src={eduVideoApi.getDownloadUrl(id)}
+          onError={() => setFailed(true)}
+          onTimeUpdate={(e) => setTime(Math.floor(e.currentTarget.currentTime))}
+          onLoadedData={captions.onLoadedData}
+        >
+          <CaptionsTrack captions={captions} />
           Your browser does not support embedded video playback.
         </RefreshingVideo>
       </div>
+      <CaptionWords captions={captions} videoRef={videoRef} tone="dark" />
+      {captions.hasCaptions || markers.length ? (
+        <div className="wv-extras">
+          {captions.hasCaptions ? (
+            <div className="wv-panel vc-bar">
+              <CaptionsButton captions={captions} className="sd-btn sd-btn--outline sd-btn--sm" />
+              <CaptionsTranscript captions={captions} videoRef={videoRef} onSeek={seek} />
+            </div>
+          ) : null}
+          {markers.length ? (
+            <div className="wv-panel">
+              <TopicMarkers markers={markers} time={time} onSeek={seek} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </main>
   );
 }

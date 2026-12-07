@@ -46,11 +46,18 @@ describe('captions probe', () => {
     expect(() => watchCaptions(null, onChange)()).not.toThrow();
   });
 
-  it('the page wires the player menu to the button, which names its action and carries no contradicting pressed state', () => {
-    const src = fs.readFileSync('src/app/student/(portal)/subjects/page.jsx', 'utf8');
-    expect(src).toMatch(/watchCaptions\(videoRef\.current, setCaptionsOn\)/);
-    expect(src).toMatch(/captionsOn \? 'Hide captions' : 'Show captions'/);
-    expect(src).not.toContain('aria-pressed={captionsOn}');
+  it('every player uses the shared captions: the menu drives the button, which names its action with no pressed state', () => {
+    const shared = fs.readFileSync('src/components/shared/VideoCaptions.jsx', 'utf8');
+    expect(shared).toMatch(/tracks\.addEventListener\('change', listener\)/);
+    expect(shared).toMatch(/captions\.on \? 'Hide captions' : 'Show captions'/);
+    expect(shared).not.toMatch(/aria-pressed=/);
+    ['src/app/student/(portal)/subjects/page.jsx', 'src/components/shared/VideoPreviewModal.jsx', 'src/app/watch/[jobId]/page.jsx']
+      .forEach((file) => {
+        const src = fs.readFileSync(file, 'utf8');
+        expect(src).toMatch(/useCaptions\(/);
+        expect(src).toMatch(/<CaptionsTrack captions=\{captions\} \/>/);
+        expect(src).toMatch(/onLoadedData=\{captions\.onLoadedData\}/);
+      });
   });
 });
 

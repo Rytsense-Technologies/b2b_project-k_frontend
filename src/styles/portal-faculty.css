@@ -483,3 +483,6 @@
 .q-faculty .as-avatar{background:var(--teal-500);color:var(--neutral-0)}
 .q-faculty .ad-analytics{gap:var(--qs-section,32px)}
 .q-faculty .ad-analytics .dv-grid{gap:var(--qs-gap,24px)}
+/* New-tab player extras (D-68): white panels on the dark page so the controls stay readable. */
+.wv-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.wv-panel{padding:16px;border-radius:var(--radius-card);background:var(--neutral-0);color:var(--ink);min-width:0}

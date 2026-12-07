@@ -855,6 +855,8 @@ body > .un-drawer-wrap .un-drawer-hero .un-mono--lg{
    and the chapter list takes about a third of the width so the questions get the rest. */
 .app.q-app-shell:not(.q-student) .mq-page .mq-split{grid-template-columns:minmax(288px,32%) minmax(0,1fr)}
 @media (max-width:1023px){.app.q-app-shell:not(.q-student) .mq-page .mq-split{grid-template-columns:minmax(0,1fr)}}
+/* D-70: with no chapters the list is the only column (is-single): full width, not the 32% list column above. */
+.app.q-app-shell:not(.q-student) .mq-page .mq-split.is-single{grid-template-columns:minmax(0,1fr)}
 .app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar{background:var(--panel,#fff);color:var(--sb-ink);box-shadow:var(--shadow-card);padding:16px}
 .app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.search,.un-search,.sd-search) input{background:var(--sb-wash);border:1px solid transparent}
 .app.q-app-shell:not(.q-student) .mq-page .mq-split .pm-filterbar :is(.search,.un-search,.sd-search) input:focus{background:#fff;border-color:var(--sb-teal)}

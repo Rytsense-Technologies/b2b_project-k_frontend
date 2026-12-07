@@ -24,6 +24,7 @@ generated:
 | `GET/POST` | `/jobs/{id}/history · /comments` | in scope |  |
 | `GET` | `/download/{id}` | in scope | video |
 | `GET` | `/jobs/{id}/timeline` | who may watch the video | topics and practice stops, never the answers ([checkpoints](/tables/edu-video-checkpoints.md)) |
+| `GET` | `/captions/{id}/words` | as `/captions/{id}` (404 without captions) | `{ job_id, estimated: true, cues: [{ start, end, words: [{ text, start, end }] }] }`: estimated word times, used only to highlight the spoken word (D-68) |
 | `GET/POST/PUT/DELETE` | `/jobs/{id}/checkpoints[/{checkpoint_id}]` | HOD, Faculty with review rights | practice questions; `version` on PUT / DELETE (409); quiz questions refused (409) |
 | `POST` | `/jobs/{id}/checkpoints/{checkpoint_id}/answer` | student who may watch | `{choice}` → `{correct, correct_index, explanation}`; stores nothing |
 | `GET` | `/edu_video/student/videos` | student |  |

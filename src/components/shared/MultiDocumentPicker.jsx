@@ -113,7 +113,9 @@ export default function MultiDocumentPicker({ id = 'content-source-files', items
         <span className="ad-drop-ic" aria-hidden="true"><Icon name="upload" size={22} /></span>
         <span className="ad-drop-copy">
           <b>{items.length ? 'Add more documents' : 'Drop documents, or click to browse'}</b>
-          <small>PDF, DOCX, PPTX or TXT · up to {UPLOAD_LIMITS.maxFiles} files · {formatMb(UPLOAD_LIMITS.maxTotalBytes)} and {UPLOAD_LIMITS.maxPages} pages in total</small>
+          <small>PDF, DOCX, PPTX or TXT · up to {UPLOAD_LIMITS.maxFiles} files · {formatMb(UPLOAD_LIMITS.maxTotalBytes)} in total</small>
+          {/* D-75: the API checks the pages; the browser does not count them. */}
+          <small>PDF: maximum {UPLOAD_LIMITS.maxPages} pages. When uploading several documents, maximum {UPLOAD_LIMITS.maxPages} pages in total.</small>
         </span>
         <input
           ref={inputRef}

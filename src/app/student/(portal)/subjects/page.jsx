@@ -29,7 +29,7 @@ import {
 import TopicMarkers from '@/components/shared/TopicMarkers';
 import CheckpointPrompt from '@/components/student/CheckpointPrompt';
 import { dueCheckpoint, watchedUpTo } from '@/lib/videoTimeline';
-import { applyCaptionsMode, probeCaptions, watchCaptions } from '@/lib/student/captions';
+import { CaptionsButton, CaptionsTrack, CaptionsTranscript, CaptionWords, useCaptions } from '@/components/shared/VideoCaptions';
 import '@/styles/student-learning.css';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 
@@ -593,25 +593,10 @@ function SubjectView({
   const [loaded, setLoaded] = useState(false);
   const videoRef = useRef(null);
   const stageRef = useRef(null);
-  // Captions (WebVTT): offered only when GET /edu_video/captions/{id} answers 200.
-  const [captions, setCaptions] = useState({ jobId: null, ok: false });
-  const [captionsOn, setCaptionsOn] = useState(false);
   const activeJobId = activeJob?.job_id || null;
-  useEffect(() => {
-    if (!activeJobId) return undefined;
-    let alive = true;
-    setCaptions({ jobId: activeJobId, ok: false });
-    probeCaptions(eduVideoApi.getCaptionsUrl(activeJobId)).then((ok) => {
-      if (alive) setCaptions({ jobId: activeJobId, ok });
-    });
-    return () => { alive = false; };
-  }, [activeJobId]);
-  const hasCaptions = captions.ok && captions.jobId === activeJobId;
-  useEffect(() => {
-    applyCaptionsMode(videoRef.current, hasCaptions && captionsOn);
-  }, [hasCaptions, captionsOn, watching, loadFailed, attempt]);
-  // The player's own captions menu: the button must follow it (D-37).
-  useEffect(() => (hasCaptions && watching ? watchCaptions(videoRef.current, setCaptionsOn) : undefined), [hasCaptions, watching, loadFailed, attempt]);
+  // Captions, word highlighting and the transcript (D-37 / D-68), shared with the staff players. `player` changes when the
+  // <video> element is replaced.
+  const captions = useCaptions(activeJobId, videoRef, { player: watching && !loadFailed ? `${activeJobId}-${attempt}` : null });
   // Topics and practice stops (D-41). A video made before they existed has neither.
   const [timeline, setTimeline] = useState({ jobId: null, markers: [], checkpoints: [] });
   const [playTime, setPlayTime] = useState(0);
@@ -725,8 +710,16 @@ function SubjectView({
 
   const onLoaded = () => {
     setLoaded(true);
-    // After a retry: back to where the lecture stopped (never past what was played).
     const el = videoRef.current;
+    if (el && pendingSeekRef.current !== null) {
+      // A topic picked before the lecture started (only one already watched: TopicMarkers locks the rest).
+      const at = pendingSeekRef.current;
+      pendingSeekRef.current = null;
+      prevTimeRef.current = at;
+      el.currentTime = at;
+      return;
+    }
+    // After a retry: back to where the lecture stopped (never past what was played).
     if (attempt && el && playTime > 0 && el.currentTime < 1) {
       prevTimeRef.current = playTime;
       el.currentTime = Math.min(playTime, maxWatchedRef.current);
@@ -769,10 +762,16 @@ function SubjectView({
   };
 
   /** A topic marker: only ever back to something already watched (TopicMarkers locks the rest). */
+  const pendingSeekRef = useRef(null);
   const seekTo = (seconds) => {
     if (checkpoint) return;
     const el = videoRef.current;
-    if (!el) return;
+    if (!watching || loadFailed || !el) {
+      // Not started yet: start the lecture, then jump when it has loaded (onLoaded).
+      pendingSeekRef.current = seconds;
+      play();
+      return;
+    }
     prevTimeRef.current = seconds;
     el.currentTime = seconds;
     el.play()?.catch(() => {});
@@ -868,17 +867,9 @@ function SubjectView({
                   onEnded={onEnded}
                   onSeeking={() => { prevTimeRef.current = videoRef.current?.currentTime || 0; }}
                   onPlay={() => { if (checkpoint) videoRef.current?.pause(); }}
-                  onLoadedData={() => applyCaptionsMode(videoRef.current, hasCaptions && captionsOn)}
+                  onLoadedData={captions.onLoadedData}
                 >
-                  {hasCaptions ? (
-                    <track
-                      kind="captions"
-                      srcLang="en"
-                      label="English"
-                      src={eduVideoApi.getCaptionsUrl(activeJob.job_id)}
-                      default={captionsOn}
-                    />
-                  ) : null}
+                  <CaptionsTrack captions={captions} />
                   Your browser does not support embedded video playback.
                 </RefreshingVideo>
               ) : (
@@ -911,6 +902,7 @@ function SubjectView({
               ) : null}
               <span className="sl-stage-tag">{subject.linked ? `Chapter ${activeIndex + 1} of ${chapters.length}` : 'Lecture'}</span>
             </div>
+            {watching && !loadFailed && !checkpoint ? <CaptionWords captions={captions} videoRef={videoRef} /> : null}
 
             {activeJob ? (
               <section className="sl-card sl-info" aria-labelledby="sl-info-h">
@@ -923,16 +915,18 @@ function SubjectView({
                     {duration ? <span><Icon name="clock" size={16} /> {duration}</span> : null}
                   </div>
                 </div>
-                {hasCaptions ? (
-                  <button
-                    type="button"
-                    className="sd-btn sd-btn--ghost sd-btn--sm"
-                    onClick={() => setCaptionsOn((v) => !v)}
-                  >
-                    {captionsOn ? 'Hide captions' : 'Show captions'}
-                  </button>
-                ) : null}
+                <CaptionsButton captions={captions} />
               </section>
+            ) : null}
+
+            {activeJob && watching && !loadFailed ? (
+              <CaptionsTranscript
+                captions={captions}
+                videoRef={videoRef}
+                reached={complete ? null : watchedUpTo({ percent: watchPercent, duration: activeJob.video_duration_seconds, played: maxWatchedRef.current })}
+                complete={complete}
+                onSeek={seekTo}
+              />
             ) : null}
           </div>
 
@@ -974,11 +968,10 @@ function SubjectView({
                 <TopicMarkers
                   markers={timeline.markers}
                   time={playTime}
-                  reached={watching && !loadFailed ? watchedUpTo({ percent: watchPercent, duration: activeJob.video_duration_seconds, played: maxWatchedRef.current }) : -1}
-                  complete={complete && watching && !loadFailed}
+                  reached={watchedUpTo({ percent: watchPercent, duration: activeJob.video_duration_seconds, played: watching ? maxWatchedRef.current : 0 })}
+                  complete={complete}
                   onSeek={seekTo}
                 />
-                {watching && !loadFailed ? null : <p className="vt-hint">Start the lecture to use the topics.</p>}
               </section>
             ) : null}
 

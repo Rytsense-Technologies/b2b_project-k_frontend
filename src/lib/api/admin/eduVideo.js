@@ -52,7 +52,7 @@ export const UPLOAD_LIMITS = Object.freeze({
   maxPages: 100,
 });
 
-const GENERIC_TOO_LARGE = 'The upload is too large. Keep all documents together under 50 MB.';
+const GENERIC_TOO_LARGE = 'The file is too large.'; // a 413 with no sentence of the API's own (e.g. the web server refused the body)
 
 /**
  * Text for a 413 on POST /edu_video/upload (D-75). The API answers 413 for three different reasons: a file over
@@ -565,6 +565,14 @@ export const eduVideoApi = {
   /** GET /edu_video/jobs/{job_id}/timeline — topics and practice stops (never the answers). */
   timeline(jobId) {
     return eduVideoClient.get(`/edu_video/jobs/${encodeURIComponent(jobId)}/timeline`).then((res) => res?.data);
+  },
+
+  /**
+   * GET /edu_video/captions/{job_id}/words — the captions with an estimated time per word (D-68 word highlighting):
+   * { job_id, estimated, cues: [{ start, end, words: [{ text, start, end }] }] }. Same access as the captions; 404 without them.
+   */
+  captionWords(jobId) {
+    return eduVideoClient.get(`/edu_video/captions/${encodeURIComponent(jobId)}/words`).then((res) => res?.data);
   },
 
   /** GET /edu_video/jobs/{job_id}/checkpoints — HOD / Faculty: the practice questions with their answers. */

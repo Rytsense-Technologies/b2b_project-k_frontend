@@ -337,8 +337,11 @@
 .sl-orb > span{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;background:var(--sb-teal);color:#fff}
 .sl-orb.is-live{animation:slPulse 1.6s ease-out infinite}
 .sl-orb.is-connecting > span{background:var(--sb-index)}
+.sl-orb.is-muted > span{background:var(--sb-index)}
 @keyframes slPulse{0%{box-shadow:0 0 0 0 rgba(20,96,110,.3)}100%{box-shadow:0 0 0 20px rgba(20,96,110,0)}}
-.sl-voice-body .sd-btn{position:relative;z-index:1}
+.sl-voice-body .sd-btn,.sl-voice-actions{position:relative;z-index:1}
+.sl-voice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sl-voice-hint{margin:12px 0 0;max-width:28rem;font-size:12px;line-height:18px;color:var(--sb-muted)}
 .sl-voice-langs{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:12px;line-height:18px;color:var(--sb-muted)}
 .sl-voice-langs .sd-i{color:var(--sb-teal);flex:none}
 /* Once there are messages, shrink the voice chrome so reply + input fit on a laptop. */
@@ -589,7 +592,9 @@
   .sl-stage-tag{top:10px;left:10px;font-size:12px;padding:3px 8px}
   .sl-voice-bar{flex-wrap:wrap}
   .sl-voice-body h2{font-size:18px;line-height:26px}
-  .sl-voice-body .sd-btn{width:100%}
+  .sl-voice-body .sd-btn,.sl-voice-actions{width:100%}
+  .sl-voice-actions{flex-direction:column}
+  .sl-voice-actions .sd-btn{width:100%}
   .sl-quiz-top{flex-direction:column;align-items:stretch}
   .sl-strip > div{flex:1;padding:2px 8px}
   .sl-question-text{font-size:18px;line-height:26px}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import toast from 'react-hot-toast';
 import { Icon, SectionState } from '@/components/student/ui';
-import { callEndedReason, tutorLeftError, voiceQnaApi, voiceQnaCanRetry, voiceQnaErrorMessage } from '@/lib/api/voiceQna';
+import { callEndedReason, titleIfNotAQuestion, tutorLeftError, voiceQnaApi, voiceQnaCanRetry, voiceQnaErrorMessage } from '@/lib/api/voiceQna';
 import { formatLivekitError, livekitUrlFromApi } from '@/lib/livekitUrl';
 import { applyFieldFilter, FIELD_RULES } from '@/lib/validation';
 
@@ -48,6 +48,8 @@ export default function VoiceQnaPanel({
   const [lastStart, setLastStart] = useState({});
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false);
   const [tutorJoined, setTutorJoined] = useState(false);
+  /** LiveKit local mic off — student toggle; every new call starts unmuted (D-77). */
+  const [micMuted, setMicMuted] = useState(false);
   const [conversationId, setConversationId] = useState(null);
 
   const [listLoading, setListLoading] = useState(false);
@@ -178,8 +180,11 @@ export default function VoiceQnaPanel({
     await disconnectRoom();
     setPhase('idle');
     setNeedsAudioUnlock(false);
+    setMicMuted(false);
     setCallError(error);
-    toast.error(error.message);
+    // An ended call (silence) is information, not a failure.
+    if (error.kind === 'idle') toast(error.message);
+    else toast.error(error.message);
   };
 
   const startCall = async ({ resumeId } = {}) => {
@@ -191,6 +196,7 @@ export default function VoiceQnaPanel({
     }
     setCallError(null);
     setNeedsAudioUnlock(false);
+    setMicMuted(false);
     setPhase('connecting');
     setTutorJoined(false);
     setLastStart({ resumeId });
@@ -272,6 +278,7 @@ export default function VoiceQnaPanel({
         setPhase('idle');
         setTutorJoined(false);
         setNeedsAudioUnlock(false);
+        setMicMuted(false);
         detachAudio();
         roomRef.current = null;
         loadList();
@@ -279,6 +286,7 @@ export default function VoiceQnaPanel({
       });
       await room.connect(url, ticket.livekit_token);
       await room.localParticipant.setMicrophoneEnabled(true);
+      setMicMuted(false);
       setNeedsAudioUnlock(!room.canPlaybackAudio);
       setPhase('live');
       if (id) {
@@ -311,8 +319,21 @@ export default function VoiceQnaPanel({
     await disconnectRoom();
     setPhase('idle');
     setTutorJoined(false);
+    setMicMuted(false);
     await loadList();
     if (conversationId) loadDetail(conversationId, { quiet: true });
+  };
+
+  const toggleMute = async () => {
+    const room = roomRef.current;
+    if (!room || phase !== 'live') return;
+    const nextMuted = !micMuted;
+    try {
+      await room.localParticipant.setMicrophoneEnabled(!nextMuted);
+      setMicMuted(nextMuted);
+    } catch {
+      toast.error(nextMuted ? 'Could not mute the microphone.' : 'Could not unmute the microphone.');
+    }
   };
 
   const removeConversation = async (id) => {
@@ -381,6 +402,8 @@ export default function VoiceQnaPanel({
   }, [renaming]);
 
   const turns = Array.isArray(detail?.turns) ? detail.turns : [];
+  // D-76: an unnamed conversation is titled with its first question, which the bubble below already shows.
+  const headingTitle = titleIfNotAQuestion(detail?.title, turns);
   // Sessions where nothing was asked add noise - hide them (older API
   // responses without `has_questions` keep everything).
   const shownConversations = conversations.filter((c) => c.has_questions !== false || c.id === selectedId);
@@ -413,11 +436,13 @@ export default function VoiceQnaPanel({
   };
   const statusLabel = phase === 'connecting'
     ? 'Connecting'
-    : phase === 'live' && tutorJoined
-      ? 'Listening'
-      : phase === 'live'
-        ? 'Waiting for tutor'
-        : 'Ready';
+    : phase === 'live' && micMuted
+      ? 'Microphone is off'
+      : phase === 'live' && tutorJoined
+        ? 'Listening'
+        : phase === 'live'
+          ? 'Waiting for tutor'
+          : 'Ready';
 
   const isLive = phase === 'live';
   const isConnecting = phase === 'connecting';
@@ -577,22 +602,46 @@ export default function VoiceQnaPanel({
           ) : null}
 
           <div className="sl-voice-body">
-            <h2 id="sl-voice-h">{isLive ? (tutorJoined ? 'I’m listening — ask your question' : 'Connecting you to your tutor…') : 'What would you like to understand?'}</h2>
+            <h2 id="sl-voice-h">
+              {isLive
+                ? (micMuted
+                  ? 'Microphone is off'
+                  : tutorJoined
+                    ? 'I’m listening — ask your question'
+                    : 'Connecting you to your tutor…')
+                : 'What would you like to understand?'}
+            </h2>
             {turns.length ? null : (
-              <p>{isLive ? 'Speak naturally. A short silence ends the call.' : 'Ask a question about this chapter using your voice.'}</p>
+              <p>{isLive ? 'Speak naturally. If you stay silent for a while, the call ends.' : 'Ask a question about this chapter using your voice.'}</p>
             )}
-            <span className={`sl-orb${isLive ? ' is-live' : ''}${isConnecting ? ' is-connecting' : ''}`} aria-hidden="true">
-              <span><Icon name="mic" size={turns.length ? 26 : 34} /></span>
+            <span className={`sl-orb${isLive && !micMuted ? ' is-live' : ''}${isConnecting ? ' is-connecting' : ''}${isLive && micMuted ? ' is-muted' : ''}`} aria-hidden="true">
+              <span><Icon name={isLive && micMuted ? 'micOff' : 'mic'} size={turns.length ? 26 : 34} /></span>
             </span>
             {isLive || isConnecting ? (
-              <button type="button" className="sd-btn sd-btn--outline" onClick={hangUp}>
-                <Icon name="phone" size={18} /> {isConnecting ? 'Cancel' : 'End session'}
-              </button>
+              <div className="sl-voice-actions">
+                {isLive ? (
+                  <button
+                    type="button"
+                    className="sd-btn sd-btn--outline"
+                    onClick={toggleMute}
+                    aria-pressed={micMuted}
+                    aria-label={micMuted ? 'Unmute mic' : 'Mute mic'}
+                  >
+                    <Icon name={micMuted ? 'micOff' : 'mic'} size={18} /> {micMuted ? 'Unmute mic' : 'Mute mic'}
+                  </button>
+                ) : null}
+                <button type="button" className="sd-btn sd-btn--outline" onClick={hangUp}>
+                  <Icon name="phone" size={18} /> {isConnecting ? 'Cancel' : 'End session'}
+                </button>
+              </div>
             ) : (
               <button type="button" className={`sd-btn sd-btn--amber${turns.length ? '' : ' sd-btn--lg'}`} onClick={() => startCall()} disabled={!jobId}>
                 Start voice session
               </button>
             )}
+            {isLive ? (
+              <p className="sl-voice-hint">Mute the mic when there is noise or other people talking around you. Muting your speaker does not mute the mic. The session ends if you stay silent too long.</p>
+            ) : null}
             <p className="sl-voice-langs"><Icon name="chat" size={18} /> Speaks English, Tamil and Tanglish</p>
             {!showTypeBox && !isLive ? (
               <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => { focusTypeBox.current = true; setTypeChosen(true); }} disabled={!jobId}>
@@ -610,7 +659,7 @@ export default function VoiceQnaPanel({
 
           {callError ? (
             <SectionState
-              tone="err"
+              tone={callError.kind === 'idle' ? undefined : 'err'}
               title={callError.title}
               action={callError.retry && phase === 'idle' ? (
                 <button type="button" className="sd-btn sd-btn--outline sd-btn--sm" onClick={() => startCall(lastStart)}>
@@ -630,7 +679,7 @@ export default function VoiceQnaPanel({
 
         <section ref={transcriptRef} className="sl-card sl-transcript" aria-labelledby="sl-tr-h">
           <div className="sl-card-h">
-            <h3 id="sl-tr-h" className="sl-inline"><Icon name="doc" size={18} /> Transcript{detail?.title ? <span className="sl-muted"> · {detail.title}</span> : null}</h3>
+            <h3 id="sl-tr-h" className="sl-inline"><Icon name="doc" size={18} /> Transcript{headingTitle ? <span className="sl-muted"> · {headingTitle}</span> : null}</h3>
           </div>
           <div className="sl-chat" ref={chatRef} onScroll={onChatScroll} aria-live="polite">
             {detailLoading ? <SectionState title="Loading transcript…" /> : null}
