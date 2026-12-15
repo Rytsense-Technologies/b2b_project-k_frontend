@@ -159,7 +159,7 @@ function StudentDrawer({ id, onClose, subjectLimited = false, canReset = false }
             <InfoList
               items={[
                 { label: 'Chapters completed', value: `${countLabel(m.chapters_completed)} of ${countLabel(m.chapters_available)}` },
-                { label: 'Watch time', value: minutesLabel(m.watch_minutes) },
+                { label: 'Video progress (minutes)', value: minutesLabel(m.watch_minutes) },
                 { label: 'Tutor questions', value: countLabel(m.qa) },
                 { label: 'Quizzes taken', value: countLabel(data.quizzes.length) },
               ]}

@@ -41,3 +41,51 @@ export function useRetryAfter() {
     },
   };
 }
+
+/** "45s" under two minutes, else "12 min" (the per-person invite hold is about an hour). */
+export function waitText(seconds) {
+  return seconds < 120 ? `${seconds}s` : `${Math.ceil(seconds / 60)} min`;
+}
+
+/**
+ * Resend invite (2.1): the server limits resends per admin (20 / 10 min) and per invited person (3 / hour).
+ * A per-admin 429 holds every Resend button on the page; a per-person 429 holds only that person's.
+ * `key` is the person's id (or e-mail when no id is known).
+ */
+export function useInviteResendHold() {
+  const [holds, setHolds] = useState({});
+  const [, setTick] = useState(0);
+
+  const active = Object.values(holds).some((until) => until > Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    const id = setInterval(() => {
+      setTick((n) => n + 1);
+      setHolds((h) => {
+        const now = Date.now();
+        const kept = Object.fromEntries(Object.entries(h).filter(([, until]) => until > now));
+        return Object.keys(kept).length === Object.keys(h).length ? h : kept;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [active]);
+
+  const left = (k) => Math.max(0, Math.ceil(((holds[k] || 0) - Date.now()) / 1000));
+  const seconds = (key) => Math.max(left('*'), key == null ? 0 : left(String(key)));
+
+  return {
+    seconds,
+    disabled: (key) => seconds(key) > 0,
+    arm(err, key) {
+      const info = rateLimitInfo(err);
+      if (!info?.retryAfter) return;
+      const perPerson = key != null && /to this person/i.test(info.message);
+      const slot = perPerson ? String(key) : '*';
+      const until = Date.now() + info.retryAfter * 1000;
+      setHolds((h) => ({ ...h, [slot]: Math.max(h[slot] || 0, until) }));
+    },
+  };
+}
+
+/** The key a resend hold is kept under: the person's id, or their e-mail when no id is known. */
+export const inviteKey = (u) => u?.id || u?.email || null;

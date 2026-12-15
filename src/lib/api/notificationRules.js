@@ -14,6 +14,7 @@ import { buildParams, unwrap } from '@/lib/api/superadmin/http';
  *      No scope = the caller's default (SA platform · CA own college · HOD own department · Faculty / Student personal).
  * PUT  /rules/{event_id}       body { scope, scope_id?, enabled } → updated event row (403 / 409 locked / 422 mandatory).
  * POST /rules/{event_id}/test  (SA, CA, HOD, no body) → the delivery row of a sample message sent to the requester.
+ *      429 after 5 tests per user in 10 minutes: show `detail`, hold the button for Retry-After (no auto-retry).
  */
 export const notificationRulesApi = {
   list: async ({ scope, scopeId } = {}) => {

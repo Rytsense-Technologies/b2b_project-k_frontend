@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   ModulePage,
@@ -25,6 +25,7 @@ import SystemNotificationInbox from '@/components/shared/SystemNotificationInbox
 import { notificationsApi, collegesApi, fetchData } from '@/lib/api/superadmin/modules';
 import { asList, apiErrorMessage, fetchOptional } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useRetryAfter } from '@/hooks/useRetryAfter';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { useLiveRefresh, useTimeAgo } from '@/hooks/useLiveRefresh';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
@@ -37,6 +38,8 @@ import BreakText from '@/components/shared/BreakText';
 const PAGE_SIZE = 10;
 /** POST /notifications/deliveries/retry-failed resends failures of the last 7 days only. */
 const RETRY_DAYS = 7;
+/** Retry only queues the e-mails; the worker sends them within seconds, so look again after these delays. */
+const RETRY_REFRESH_MS = [3000, 8000];
 
 const TABS = [
   { value: 'rules', label: 'Rules' },
@@ -142,6 +145,9 @@ function NotificationsView() {
   const page = pageParam(url.page);
   const [search, setSearch] = useDebouncedUrlSearch(url.q, (q) => setUrl({ q, page: '1' }));
   const [retrying, setRetrying] = useState(false);
+  const retryHold = useRetryAfter();
+  const refreshTimers = useRef([]);
+  useEffect(() => () => refreshTimers.current.forEach(clearTimeout), []);
 
   const { data: eventsData, loading: eventsLoading, error: eventsError, reload: reloadEvents } = useAsyncResource(
     () => fetchOptional(() => notificationsApi.listEvents()),
@@ -187,15 +193,27 @@ function NotificationsView() {
   const rangeShort = RANGE_SHORT[days] || '30 days';
 
   const handleRetry = async () => {
+    if (retryHold.disabled) return;
     setRetrying(true);
     try {
       const res = await fetchOptional(() => notificationsApi.retryFailed());
-      const msg = res?.message || 'Retry finished';
-      if (res?.provider_ready === false) toast.error(msg);
-      else if (res?.failed) toast.error(msg);
-      else toast.success(msg);
-      await reloadAll();
+      // The request only queues the e-mails: show the server's message, never its sent / failed counts (0 here).
+      const queued = Number(res?.queued) || 0;
+      const msg = res?.message || (queued ? 'Failed emails queued for re-sending. They will be sent shortly.' : 'No failed emails to retry.');
+      if (queued > 0) {
+        toast.success(msg);
+        refreshTimers.current.forEach(clearTimeout);
+        refreshTimers.current = RETRY_REFRESH_MS.map((ms) => setTimeout(() => {
+          reloadAll({ silent: true }).catch(() => {});
+        }, ms));
+      } else {
+        // Email not connected yet, or nothing left to retry: information, not an error.
+        toast(msg);
+        reloadAll({ silent: true }).catch(() => {});
+      }
     } catch (err) {
+      // 429 after 3 retries in 10 minutes: show the server's wait message and hold the button for Retry-After.
+      retryHold.arm(err);
       toast.error(apiErrorMessage(err, 'Could not retry failed deliveries.'));
     } finally {
       setRetrying(false);
@@ -230,9 +248,11 @@ function NotificationsView() {
       ) : null}
       <ModuleHead
         actions={retryable ? (
-          <button type="button" className="sd-btn sd-btn--amber" onClick={handleRetry} disabled={retrying}>
+          <button type="button" className="sd-btn sd-btn--amber" onClick={handleRetry} disabled={retrying || retryHold.disabled}>
             <Icon name="refresh" size={16} />
-            {retrying ? 'Retrying…' : `Retry ${countLabel(retryable)} failed (last ${RETRY_DAYS} days)`}
+            {retryHold.disabled
+              ? `Wait ${retryHold.seconds}s`
+              : retrying ? 'Retrying…' : `Retry ${countLabel(retryable)} failed (last ${RETRY_DAYS} days)`}
           </button>
         ) : null}
       />

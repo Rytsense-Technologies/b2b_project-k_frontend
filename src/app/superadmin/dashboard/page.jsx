@@ -36,7 +36,7 @@ const RANGES = DASHBOARD_RANGES;
 const METRICS = [
   { value: 'completion', label: 'Completion' },
   { value: 'score', label: 'Avg score' },
-  { value: 'watch', label: 'Watch time' },
+  { value: 'watch', label: 'Video progress' },
   { value: 'qa', label: 'Q&A' },
 ];
 
@@ -181,7 +181,8 @@ function DashboardView() {
   const topics = asList(data?.top_qa, []);
   const pipeline = asList(data?.content_pipeline, []);
 
-  // Watch time is not a platform metric in the API yet; the per-institution rows add up exactly.
+  // Video progress (furthest point reached in each video, in minutes; not time spent watching) is not a
+  // platform metric in the API yet; the per-institution rows add up exactly.
   const watchMinutes = activity.reduce((a, r) => a + (Number(r.watch_minutes) || 0), 0);
   const mix = activity.reduce((acc, r) => ({
     qa: acc.qa + (Number(r.qa) || 0),
@@ -204,7 +205,7 @@ function DashboardView() {
   // Institutions / active students are current snapshots; completion is cumulative — label them so
   // the date-range control is not read as applying to every tile (D-10).
   const studentSub = data
-    ? `${m('active students')?.trend || 'Current'} · ${formatMinutes(watchMinutes)} watched, ${rangeLabel.toLowerCase()}`
+    ? `${m('active students')?.trend || 'Current'} · ${formatMinutes(watchMinutes)} video progress, ${rangeLabel.toLowerCase()}`
     : null;
   const kpis = [
     { icon: 'building', label: 'Institutions', value: m('institutions') ? formatCount(m('institutions').value) : null, sub: m('institutions')?.trend },

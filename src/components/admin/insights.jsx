@@ -29,7 +29,7 @@ export const RANGES = [
   { value: 'all_time', label: 'All time' },
 ];
 
-/** Watch time in the product-wide format ("0 min", "12 h 05 min"), same as the dashboards and reports. */
+/** Video progress (furthest point reached, in minutes; not time spent) in the product-wide format ("0 min", "12 h 05 min"), same as the dashboards and reports. */
 export function minutesLabel(mins) {
   return formatMinutes(Number(mins) || 0);
 }

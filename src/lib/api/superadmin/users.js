@@ -141,7 +141,15 @@ export const usersApi = {
   bulkPromoteYear: ({ dryRun = true, repeatConfirmed = false, tenantId } = {}) =>
     api.post('/users/bulk-promote-year', promotionBody({ dryRun, repeatConfirmed, tenantId })),
 
+  /**
+   * With a user row (id): POST /users/{id}/resend-invite (audited; 429 after 20 resends per admin in 10 min,
+   * or 3 per person per hour; show `detail` and hold the button for Retry-After).
+   * With a bare e-mail (no id known): POST /auth/resend-activation { email }.
+   */
   resendInvite: (emailOrUser) => {
+    if (emailOrUser && typeof emailOrUser === 'object' && emailOrUser.id) {
+      return api.post(`/users/${encodeURIComponent(emailOrUser.id)}/resend-invite`);
+    }
     const email = typeof emailOrUser === 'string'
       ? emailOrUser
       : emailOrUser?.email;

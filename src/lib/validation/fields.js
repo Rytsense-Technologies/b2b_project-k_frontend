@@ -791,7 +791,7 @@ export function conversationTitleField(label = 'Name') {
     );
 }
 
-export function positiveIntField(label = 'Number', { required = false, max = 999999 } = {}) {
+export function positiveIntField(label = 'Number', { required = false, max = 999999, requiredMessage = '' } = {}) {
   return z
     .union([z.string(), z.number(), z.null(), z.undefined()])
     .transform((v) => {
@@ -801,7 +801,7 @@ export function positiveIntField(label = 'Number', { required = false, max = 999
     .superRefine((digits, ctx) => {
       if (!digits) {
         if (required) {
-          ctx.addIssue({ code: 'custom', message: `${label} is required` });
+          ctx.addIssue({ code: 'custom', message: requiredMessage || `${label} is required` });
         }
         return;
       }

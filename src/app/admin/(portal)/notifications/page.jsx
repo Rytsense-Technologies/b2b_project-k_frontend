@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Icon,
@@ -23,11 +23,14 @@ import { notificationsApi, fetchData } from '@/lib/api/superadmin/modules';
 import { usersApi } from '@/lib/api/superadmin/users';
 import { apiErrorMessage, asList } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useRetryAfter } from '@/hooks/useRetryAfter';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
 import { emailChannelQuery, isWhatsApp, withoutWhatsApp } from '@/lib/product/whatsappOff';
 import BreakText from '@/components/shared/BreakText';
 
 const PAGE_SIZE = 10; // quirri-b2c-student-ui: lists page at 10
+/** Retry only queues the e-mails; the worker sends them within seconds, so look again after these delays. */
+const RETRY_REFRESH_MS = [3000, 8000];
 const TABS = [
   { value: 'rules', label: 'Rules' },
   { value: 'alerts', label: 'Your alerts' },
@@ -87,6 +90,11 @@ function NotificationsLog() {
   const [url, setUrl] = useUrlState({ q: '', status: '', event: '', channel: '', days: '90', page: '1' });
   const [searchInput, setSearchInput] = useState(url.q);
   const [busy, setBusy] = useState('');
+  // One hold per action: Retry failed (3 per 10 min) and Resend invite (per admin) answer 429 separately.
+  const retryHold = useRetryAfter();
+  const resendHold = useRetryAfter();
+  const refreshTimers = useRef([]);
+  useEffect(() => () => refreshTimers.current.forEach(clearTimeout), []);
   const page = Math.max(1, Number(url.page) || 1);
   const days = RANGE_OPTIONS.some((o) => o.value === url.days) ? url.days : '90';
 
@@ -143,13 +151,27 @@ function NotificationsLog() {
   };
 
   const retry = async () => {
+    if (retryHold.disabled) return;
     setBusy('retry');
     try {
       const res = await fetchData(() => notificationsApi.retryFailed());
-      if (res?.provider_ready === false || res?.failed) toast.error(res?.message || 'Some emails still failed');
-      else toast.success(res?.message || 'Retry finished');
-      await reload();
+      // The request only queues the e-mails: show the server's message, never its sent / failed counts (0 here).
+      const queued = Number(res?.queued) || 0;
+      const msg = res?.message || (queued ? 'Failed emails queued for re-sending. They will be sent shortly.' : 'No failed emails to retry.');
+      if (queued > 0) {
+        toast.success(msg);
+        refreshTimers.current.forEach(clearTimeout);
+        refreshTimers.current = RETRY_REFRESH_MS.map((ms) => setTimeout(() => {
+          reload({ silent: true }).catch(() => {});
+        }, ms));
+      } else {
+        // Email not connected yet, or nothing left to retry: information, not an error.
+        toast(msg);
+        reload({ silent: true }).catch(() => {});
+      }
     } catch (err) {
+      // 429 after 3 retries in 10 minutes: show the server's wait message and hold the button for Retry-After.
+      retryHold.arm(err);
       toast.error(apiErrorMessage(err, 'Could not retry failed emails.'));
     } finally {
       setBusy('');
@@ -157,12 +179,14 @@ function NotificationsLog() {
   };
 
   const resend = async (row) => {
+    if (resendHold.disabled) return;
     setBusy(row.id);
     try {
       await usersApi.resendInvite(row.recipient);
       toast.success(`Activation link sent again to ${row.recipient}`);
       await reload();
     } catch (err) {
+      resendHold.arm(err);
       toast.error(apiErrorMessage(err, 'Could not resend the invite. The account may already be active.'));
     } finally {
       setBusy('');
@@ -173,9 +197,11 @@ function NotificationsLog() {
     <ModulePage className="ad-page">
       <ModuleHead
         actions={tab === 'deliveries' && summary.failed ? (
-          <button type="button" className="sd-btn sd-btn--amber" onClick={retry} disabled={busy === 'retry'}>
+          <button type="button" className="sd-btn sd-btn--amber" onClick={retry} disabled={busy === 'retry' || retryHold.disabled}>
             <Icon name="refresh" size={16} />
-            {busy === 'retry' ? 'Retrying…' : `Retry ${countLabel(summary.failed)} failed`}
+            {retryHold.disabled
+              ? `Wait ${retryHold.seconds}s`
+              : busy === 'retry' ? 'Retrying…' : `Retry ${countLabel(summary.failed)} failed`}
           </button>
         ) : null}
       />
@@ -308,8 +334,10 @@ function NotificationsLog() {
                       <td data-label="Time" className="sa-muted">{when(r.updated_at || r.created_at)}</td>
                       <td>
                         {r.event === 'account_activation' && r.channel === 'email' && r.status_key !== 'sent' ? (
-                          <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => resend(r)} disabled={Boolean(busy)}>
-                            <Icon name="send" size={14} /> {busy === r.id ? 'Sending…' : 'Resend invite'}
+                          <button type="button" className="sd-btn sd-btn--ghost sd-btn--sm" onClick={() => resend(r)} disabled={Boolean(busy) || resendHold.disabled}>
+                            <Icon name="send" size={14} /> {resendHold.disabled
+                              ? `Wait ${resendHold.seconds}s`
+                              : busy === r.id ? 'Sending…' : 'Resend invite'}
                           </button>
                         ) : null}
                       </td>

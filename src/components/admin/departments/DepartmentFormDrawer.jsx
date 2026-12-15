@@ -11,7 +11,7 @@ import { Icon, FormDrawer, FormSection } from '@/components/shared/module-ui';
 import { departmentsApi } from '@/lib/api/superadmin/modules';
 import { unwrap, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { tenantDepartmentCreateSchema, departmentUpdateSchema } from '@/lib/validation';
-import { loadHodOptions } from './departmentModel';
+import { loadHodOptions, loadCreateHodOptions } from './departmentModel';
 
 const EMPTY = { name: '', code: '', hod_user_id: '' };
 
@@ -42,6 +42,8 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
   const submitting = useRef(false);
   const [hodOptions, setHodOptions] = useState([]);
   const [hodState, setHodState] = useState('idle');
+  // Bumped after a 409 "Reload and try again" so the HOD list is read again.
+  const [hodReload, setHodReload] = useState(0);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -58,14 +60,15 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
   }, [open, editing, department, reset]);
 
   useEffect(() => {
-    if (!open || !editing) return undefined;
+    if (!open) return undefined;
     let cancelled = false;
     setHodState('loading');
-    loadHodOptions(tenantId, department)
+    // Create (2.5): any active HOD of the college; the server moves them into the new department.
+    (editing ? loadHodOptions(tenantId, department) : loadCreateHodOptions(tenantId))
       .then((opts) => { if (!cancelled) { setHodOptions(opts); setHodState('ready'); } })
       .catch(() => { if (!cancelled) { setHodOptions([]); setHodState('error'); } });
     return () => { cancelled = true; };
-  }, [open, tenantId, editing, department]);
+  }, [open, tenantId, editing, department, hodReload]);
 
   useEffect(() => {
     if (!open || focus !== 'hod') return undefined;
@@ -105,7 +108,14 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
       });
     } catch (err) {
       if (!applyApiFieldErrors(err, setError, { values })) {
-        toast.error(apiErrorMessage(err, editing ? 'Could not save the department' : 'Could not create the department'));
+        const message = apiErrorMessage(err, editing ? 'Could not save the department' : 'Could not create the department');
+        // 2.5: the HOD refusals (422) and the rare 409 race belong under the HOD field.
+        if (values.hod_user_id && /HOD|head of/i.test(message) && [409, 422].includes(err?.response?.status)) {
+          setError('hod_user_id', { type: 'server', message }, { shouldFocus: true });
+          if (err.response.status === 409) setHodReload((n) => n + 1);
+        } else {
+          toast.error(message);
+        }
       }
     } finally {
       submitting.current = false;
@@ -123,7 +133,7 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
       title={editing ? `Edit ${department?.name || 'department'}` : 'New department'}
       description={editing
         ? 'Change the name or head of department. The unique ID cannot be changed. Status changes live on the department page.'
-        : 'Add a department to your college. A unique ID is assigned automatically. You can assign its HOD once staff are placed in it.'}
+        : 'Add a department to your college. A unique ID is assigned automatically. You can choose its HOD now or later.'}
       footer={(
         <>
           <button type="button" className="sd-btn sd-btn--ghost" onClick={onClose} disabled={saving}>Cancel</button>
@@ -154,8 +164,13 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
             editing={editing}
           />
         </FormSection>
-        {editing ? (
-        <FormSection n={2} title="Head of department" sub="Optional. The HOD reviews this department's chapters before students see them.">
+        <FormSection
+          n={2}
+          title="Head of department"
+          sub={editing
+            ? "Optional. The HOD reviews this department's chapters before students see them."
+            : 'Optional. The HOD you choose is moved into this department and made its head.'}
+        >
           <Controller
             control={control}
             name="hod_user_id"
@@ -171,25 +186,23 @@ export default function DepartmentFormDrawer({ open, department = null, tenantId
                 disabled={hodState === 'loading'}
                 placeholder={hodState === 'loading' ? 'Loading staff…' : 'Optional — type to search'}
                 options={hodOptions}
-                emptyMessage={`No HOD is placed in ${department?.name || 'this department'} yet`}
+                emptyMessage={editing
+                  ? `No HOD is placed in ${department?.name || 'this department'} yet`
+                  : 'No active HOD accounts in your college yet'}
                 hint={hodState === 'error'
                   ? 'Could not load staff. You can assign an HOD later.'
-                  : hodState === 'ready' && hodOptions.length === 0
-                    ? `Nobody is placed in ${department?.name || 'this department'} yet. Add staff in Staff & HOD and choose this department, then pick the HOD here.`
-                    : `Only active staff placed in ${department?.name || 'this department'} are listed.`}
+                  : !editing
+                    ? (hodState === 'ready' && hodOptions.length === 0
+                      ? 'Add an HOD in Staff & HOD first, or assign one later.'
+                      : 'Only active HOD accounts are listed. Someone who already heads a department must be replaced there first.')
+                    : hodState === 'ready' && hodOptions.length === 0
+                      ? `Nobody is placed in ${department?.name || 'this department'} yet. Add staff in Staff & HOD and choose this department, then pick the HOD here.`
+                      : `Only active staff placed in ${department?.name || 'this department'} are listed.`}
                 full
               />
             )}
           />
         </FormSection>
-        ) : (
-          <FormSection n={2} title="Head of department" sub="Assign the HOD after the department exists.">
-            <p className="ad-muted">
-              An HOD must belong to the department. Create it first, place staff in it from Staff &amp; HOD,
-              then open the department and choose Assign HOD.
-            </p>
-          </FormSection>
-        )}
         {hasErrors ? (
           <p className="pm-form-error" role="alert">Check the highlighted fields and try again.</p>
         ) : null}

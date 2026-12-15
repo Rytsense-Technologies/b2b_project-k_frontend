@@ -35,6 +35,7 @@ import {
 import { usersApi } from '@/lib/api/superadmin/users';
 import { asList, apiErrorMessage, applyApiFieldErrors } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useInviteResendHold, inviteKey, waitText } from '@/hooks/useRetryAfter';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { isUuid, notFoundError } from '@/lib/utils';
 import { useUrlState, useTabParam } from '@/hooks/useUrlState';
@@ -106,6 +107,7 @@ function CollegeView() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(null);
+  const resendRetry = useInviteResendHold();
   const [addAdminOpen, setAddAdminOpen] = useState(false);
   const [removingAdminId, setRemovingAdminId] = useState(null);
   const [confirmRemoveAdmin, setConfirmRemoveAdmin] = useState(null);
@@ -146,11 +148,17 @@ function CollegeView() {
   const s = college ? collegeStats(college) : null;
 
   const handleResend = async (admin) => {
+    if (resendRetry.disabled(inviteKey(admin))) {
+      toast.error(`Please wait ${waitText(resendRetry.seconds(inviteKey(admin)))} and try again.`);
+      return;
+    }
     setResendingEmail(admin.email);
     try {
-      await usersApi.resendInvite(admin.email);
+      await usersApi.resendInvite(admin);
       toast.success(`Invite resent to ${admin.email}`);
     } catch (err) {
+      // 429: show the server's wait message and hold Resend for Retry-After (that person, or every row for the per-admin limit).
+      resendRetry.arm(err, inviteKey(admin));
       toast.error(apiErrorMessage(err, 'Could not resend the invite'));
     } finally {
       setResendingEmail(null);
@@ -333,7 +341,7 @@ function CollegeView() {
           items={[
             { icon: 'tick', label: 'Completion', value: learning ? (completion == null ? '—' : `${completion}%`) : null, sub: learning ? <BandPill score={completion} /> : null },
             { icon: 'chart', label: 'Quiz average', value: learning ? (avgScore == null ? '—' : `${avgScore}%`) : null, sub: learning ? <BandPill score={avgScore} /> : null },
-            { icon: 'clock', label: 'Watch time', value: learning ? formatMinutes(learning.watch_minutes || 0) : null },
+            { icon: 'clock', label: 'Video progress (minutes)', value: learning ? formatMinutes(learning.watch_minutes || 0) : null },
             { icon: 'chat', label: 'Q&A turns', value: learning ? formatCount(learning.qa || 0) : null, sub: `${formatCount(learning?.assessments || 0)} ${Number(learning?.assessments) === 1 ? 'quiz' : 'quizzes'} taken` },
           ]}
         />
@@ -458,9 +466,11 @@ function CollegeView() {
                         type="button"
                         className="sd-btn sd-btn--ghost sd-btn--sm"
                         onClick={() => handleResend(a)}
-                        disabled={resendingEmail === a.email}
+                        disabled={resendingEmail === a.email || resendRetry.disabled(inviteKey(a))}
                       >
-                        <Icon name="send" size={14} /> {resendingEmail === a.email ? 'Sending…' : 'Resend invite'}
+                        <Icon name="send" size={14} /> {resendRetry.disabled(inviteKey(a))
+                          ? `Wait ${waitText(resendRetry.seconds(inviteKey(a)))}`
+                          : resendingEmail === a.email ? 'Sending…' : 'Resend invite'}
                       </button>
                     ) : null}
                     {!deactivated && a.id ? (
@@ -500,7 +510,7 @@ function CollegeView() {
             <MetricListCard title="Completion by department" items={learningBars((r) => r.completion)} colorBy="band" format={formatPct} empty="No departments with published chapters yet." />
             <MetricListCard title="Quiz average by department" items={learningBars(quizScore)} colorBy="band" format={formatPct} empty="No scored attempts in this range." />
             <MetricListCard title="Q&A by department" items={learningBars((r) => r.qa)} empty="No questions in this range." />
-            <MetricListCard title="Watch time by department" items={learningBars((r) => r.watch_minutes)} format={formatMinutes} empty="No watch time in this range." />
+            <MetricListCard title="Video progress by department (minutes)" items={learningBars((r) => r.watch_minutes)} format={formatMinutes} empty="No video progress in this range." />
           </div>
         )}
       </TabPanel>

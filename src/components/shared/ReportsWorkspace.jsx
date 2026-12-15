@@ -57,6 +57,13 @@ const RANGES = [
 
 const PAGE_SIZE = 25;
 
+/**
+ * The API still labels these "Watch time", but the value is the furthest point reached in each video
+ * (minutes), not time spent watching (owner decision, 15 Dec 2026). Field names and values are unchanged.
+ */
+const VIDEO_PROGRESS_KEYS = new Set(['watch_minutes', 'watch_minutes_min', 'watch_minutes_exact', 'watch_time']);
+const VIDEO_PROGRESS_LABEL = 'Video progress (minutes)';
+
 /** Columns the API sends for each report type; used until the first response lands. */
 const FALLBACK_COLUMNS = [
   { key: 'college', label: 'Institution', kind: 'text' },
@@ -151,7 +158,8 @@ export default function ReportsWorkspace({ scope = 'platform', collegeName = '',
   const hasQuiz = rows.some((r) => 'quiz_avg' in r);
   const allColumns = apiColumns
     .filter((c) => !isInterviewEvent(c.key))
-    .map((c) => (c.key === 'avg_score' && hasQuiz ? { key: 'quiz_avg', label: 'Quiz avg', kind: 'score' } : c));
+    .map((c) => (c.key === 'avg_score' && hasQuiz ? { key: 'quiz_avg', label: 'Quiz avg', kind: 'score' } : c))
+    .map((c) => (VIDEO_PROGRESS_KEYS.has(c.key) ? { ...c, label: VIDEO_PROGRESS_LABEL } : c));
   // One college: its name in every row adds nothing on screen (exports keep it).
   const columns = isCollege && reportType !== 'institution'
     ? allColumns.filter((c) => c.key !== 'college')

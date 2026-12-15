@@ -33,7 +33,7 @@ export function collegeOptionLabel(college, all = []) {
   return `${name}${tag ? ` (${tag})` : ''}${off}`;
 }
 
-/** Watch minutes -> "45 min" / "12 h 05 min" / "1,240 h" (Indian grouping). */
+/** Minutes (e.g. video progress: furthest point reached, not time spent) -> "45 min" / "12 h 05 min" / "1,240 h" (Indian grouping). */
 export function formatMinutes(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';

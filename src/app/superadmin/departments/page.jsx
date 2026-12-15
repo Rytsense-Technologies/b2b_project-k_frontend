@@ -45,6 +45,7 @@ import { departmentCreateSchema, departmentUpdateSchema } from '@/lib/validation
 import { ROLES } from '@/lib/permissions';
 import { DvGridPlaceholder, MetricList, ModernDonut, dataColor } from '@/components/shared/data-viz';
 import { useUrlState } from '@/hooks/useUrlState';
+import { loadCreateHodOptions } from '@/components/admin/departments/departmentModel';
 import {
   useDebouncedUrlSearch, ACTIVE_FILTERS, activeParam, pageParam, totalOf,
 } from '@/lib/superadmin/listState';
@@ -115,6 +116,8 @@ function DepartmentFormModal({
   const [saving, setSaving] = useState(false);
   const [hodOptions, setHodOptions] = useState([]);
   const [hodLoading, setHodLoading] = useState(false);
+  // Bumped after a 409 "Reload and try again" so the HOD list is read again.
+  const [hodReload, setHodReload] = useState(0);
   const collegeId = watch('college_id');
 
   useEffect(() => {
@@ -126,7 +129,8 @@ function DepartmentFormModal({
       }
       setHodLoading(true);
       try {
-        const opts = await loadHodOptions(collegeId);
+        // Create (2.5): HODs who already head a department are marked; the server refuses them.
+        const opts = editingId ? await loadHodOptions(collegeId) : await loadCreateHodOptions(collegeId);
         if (!cancelled) setHodOptions(opts);
       } catch {
         if (!cancelled) setHodOptions([]);
@@ -138,7 +142,7 @@ function DepartmentFormModal({
     return () => {
       cancelled = true;
     };
-  }, [collegeId]);
+  }, [collegeId, editingId, hodReload]);
 
   const onSave = handleSubmit(async (values) => {
     setSaving(true);
@@ -160,7 +164,16 @@ function DepartmentFormModal({
       onSaved();
       onClose();
     } catch (err) {
-      if (!applyApiFieldErrors(err, setError, { values })) toast.error(apiErrorMessage(err, 'Failed to save department'));
+      if (!applyApiFieldErrors(err, setError, { values })) {
+        const message = apiErrorMessage(err, 'Failed to save department');
+        // 2.5: the HOD refusals (422) and the rare 409 race belong under the HOD field.
+        if (values.hod_user_id && /HOD|head of/i.test(message) && [409, 422].includes(err?.response?.status)) {
+          setError('hod_user_id', { type: 'server', message }, { shouldFocus: true });
+          if (err.response.status === 409) setHodReload((n) => n + 1);
+        } else {
+          toast.error(message);
+        }
+      }
     } finally {
       setSaving(false);
     }
@@ -227,7 +240,11 @@ function DepartmentFormModal({
           </div>
         </FormSection>
 
-        <FormSection n={3} title="Head of department" sub="Optional. Choose from active faculty and HODs of the selected college.">
+        <FormSection n={3} title="Head of department"
+          sub={editingId
+            ? 'Optional. Choose from active HODs of the selected college.'
+            : 'Optional. The HOD you choose is moved into this department and made its head.'}
+        >
           <Controller
             control={control}
             name="hod_user_id"

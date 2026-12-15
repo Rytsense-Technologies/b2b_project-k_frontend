@@ -57,10 +57,10 @@ describe('SEC-07: the quiz version goes with every staff write', () => {
 });
 
 describe('REL-05: long quiz generation', () => {
-  it('waits 300 s for the generate call only', async () => {
+  it('waits 330 s for the generate call only', async () => {
     await mcqApi.generate('j1');
-    expect(MCQ_GENERATE_TIMEOUT_MS).toBe(300000);
-    expect(api.post).toHaveBeenCalledWith('/mcq/jobs/j1/generate', undefined, { timeout: 300000 });
+    expect(MCQ_GENERATE_TIMEOUT_MS).toBe(330000);
+    expect(api.post).toHaveBeenCalledWith('/mcq/jobs/j1/generate', undefined, { timeout: 330000 });
   });
 
   it('counts a timeout, a lost connection and a gateway 502/504 as a dropped request', () => {

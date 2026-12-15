@@ -20,8 +20,8 @@ function detailFromError(err, fallback) {
   return apiErrorMessage(err, fallback);
 }
 
-/** REL-05: nginx allows ~300s for generate; wait at least that long for this call only. */
-export const MCQ_GENERATE_TIMEOUT_MS = 300_000;
+/** REL-05: the proxy allows 330 s for generate (15 Dec backend handoff 2.7); wait at least that long for this call only. */
+export const MCQ_GENERATE_TIMEOUT_MS = 330_000;
 
 export const mcqApi = {
   /**
@@ -29,7 +29,7 @@ export const mcqApi = {
    * Returns MCQDocumentDetail (includes answer key). JOB_ROLES only.
    */
   generate(jobId) {
-    // Synchronous LLM call — can run several minutes (REL-05 / nginx 300s).
+    // Synchronous LLM call — can run several minutes (REL-05 / proxy 330 s).
     // No request body — omit data so axios does not send JSON `null`.
     return api
       .post(`/mcq/jobs/${encodeURIComponent(jobId)}/generate`, undefined, { timeout: MCQ_GENERATE_TIMEOUT_MS })
