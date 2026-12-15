@@ -185,13 +185,18 @@ export default function McqDocumentReview({
   };
 
   /** REL-05: after a dropped/long generate, poll until ready — never POST generate again. */
-  const recoverGeneration = async (loadingMessage) => {
+  const recoverGeneration = async (loadingMessage, versionBefore = null) => {
     const waitId = toast.loading(loadingMessage);
     const ready = await waitForMcqGeneration(jobId);
     toast.dismiss(waitId);
     if (ready?.status === 'ready') {
       applyDoc(ready);
       setError('');
+      // Every finished generation raises set_version. Same version = the request never reached the server.
+      if (versionBefore != null && ready.set_version === versionBefore) {
+        toast('No new questions were generated. Try Regenerate again.');
+        return;
+      }
       toast.success('MCQs are ready for review.');
       return;
     }
@@ -206,6 +211,7 @@ export default function McqDocumentReview({
     if (!jobId || generating || generateRetry.disabled) return;
     setConfirmRegen(false);
     setGenerating(true);
+    const versionBefore = doc?.status === 'ready' && Number.isFinite(doc?.set_version) ? doc.set_version : null;
     try {
       const data = await mcqApi.generate(jobId);
       applyDoc(data);
@@ -221,6 +227,7 @@ export default function McqDocumentReview({
           isMcqGenerateTimeout(err)
             ? 'The connection dropped — checking whether generation finished…'
             : mcqGenerateErrorMessage(err),
+          versionBefore,
         );
       } else {
         // 503 (service or AI provider down) included: show the detail and hold Generate for Retry-After.

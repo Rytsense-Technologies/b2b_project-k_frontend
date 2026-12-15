@@ -28,6 +28,14 @@ export async function downloadBlob(request, fallbackName) {
   const match = disposition.match(/filename="?([^"]+)"?/i);
   const filename = match?.[1] || fallbackName;
   saveBlob(blob, filename);
+  // Exports that cap their rows say so in headers (audit log: X-Export-Truncated / X-Export-Row-Limit).
+  const truncatedHeader = String(res.headers?.['x-export-truncated'] ?? '').toLowerCase();
+  const rowLimit = Number.parseInt(res.headers?.['x-export-row-limit'] ?? '', 10);
+  return {
+    filename,
+    truncated: truncatedHeader === 'true',
+    rowLimit: Number.isFinite(rowLimit) && rowLimit > 0 ? rowLimit : null,
+  };
 }
 
 /** Rows to a CSV file. Cells that would run as spreadsheet formulas are kept as text (FE-14). */

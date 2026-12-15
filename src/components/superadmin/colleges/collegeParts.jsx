@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useOverlay } from '@/components/superadmin/overlayStack';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { waitText } from '@/hooks/useRetryAfter';
 import toast from 'react-hot-toast';
 import QuirriModal from '@/components/superadmin/QuirriModal';
 import { QuirriRHFField, QuirriSelect, AssignedCodeField, IndiaLocationFields } from '@/components/superadmin/quirri-ui';
@@ -148,7 +149,11 @@ export function CollegeFormModal({
     } catch (err) {
       const taken = codeTakenMessage(err);
       const nameTaken = nameTakenMessage(err);
-      if (nameTaken) {
+      const detail = err?.response?.data?.detail;
+      if (err?.response?.status === 422 && typeof detail === 'string' && /^The seat cap /i.test(detail)) {
+        // 2.6: PATCH refuses an empty seat cap; show it on the field.
+        setError('student_seat_cap', { type: 'server', message: detail }, { shouldFocus: true });
+      } else if (nameTaken) {
         setError('name', { type: 'server', message: nameTaken }, { shouldFocus: true });
       } else if (taken) {
         setError('code', { type: 'server', message: taken }, { shouldFocus: true });
@@ -395,6 +400,7 @@ export function CollegeDrawer({
   deptsError,
   detailLoading,
   resendingEmail,
+  resendWaitFor = () => 0,
   onClose,
   onEdit,
   onToggle,
@@ -482,9 +488,12 @@ export function CollegeDrawer({
                           type="button"
                           className="sd-btn sd-btn--ghost sd-btn--sm"
                           onClick={() => onResend(admin)}
-                          disabled={resendingEmail === admin.email}
+                          disabled={resendingEmail === admin.email || resendWaitFor(admin) > 0}
                         >
-                          <Icon name="send" size={14} /> {resendingEmail === admin.email ? 'Sending…' : 'Resend invite'}
+                          <Icon name="send" size={14} />{' '}
+                          {resendingEmail === admin.email
+                            ? 'Sending…'
+                            : resendWaitFor(admin) > 0 ? `Wait ${waitText(resendWaitFor(admin))}` : 'Resend invite'}
                         </button>
                       ) : null}
                     </li>

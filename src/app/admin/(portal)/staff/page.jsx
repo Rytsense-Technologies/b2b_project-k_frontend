@@ -37,8 +37,10 @@ import { analyticsApi } from '@/lib/api/analytics';
 import { useTabParam, useUrlState } from '@/hooks/useUrlState';
 import { usersApi } from '@/lib/api/superadmin/users';
 import { departmentsApi, fetchData } from '@/lib/api/superadmin/modules';
-import { unwrap, asList } from '@/lib/api/superadmin/http';
+import { unwrap, asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useInviteResendHold, inviteKey, waitText } from '@/hooks/useRetryAfter';
+import { requestedEmailOf } from '@/lib/auth/emailChange';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { useAuth } from '@/hooks/useAuth';
 import { ROLES } from '@/lib/permissions';
@@ -149,7 +151,8 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
         ...values,
         department_id: values.department_id || undefined,
         phone_number: values.phone_number || undefined,
-        course_duration_years: values.course_duration_years || undefined,
+        // The API drops course_duration_years for faculty and HODs (programme length is a student field).
+        course_duration_years: undefined,
         assigned_years: values.assigned_years || undefined,
         assigned_semesters: values.assigned_semesters || undefined,
         role: values.role || ROLES.FACULTY,
@@ -301,6 +304,7 @@ function StaffWorkspace() {
   const page = Math.max(1, Number(url.page) || 1);
   const [createOpen, setCreateOpen] = useState(false);
   const [acting, setActing] = useState(false);
+  const resendRetry = useInviteResendHold();
   const [drawerUser, setDrawerUser] = useState(null);
   const [confirmUser, setConfirmUser] = useState(null);
   const [subjectsUser, setSubjectsUser] = useState(null);
@@ -418,18 +422,29 @@ function StaffWorkspace() {
   };
 
   const handleResend = async (user) => {
+    if (resendRetry.disabled(inviteKey(user))) return;
     setActing(true);
     try {
-      await usersApi.resendInvite(user.email);
+      await usersApi.resendInvite(user);
       toast.success('Invite resent');
     } catch (err) {
-      toast.error(err?.message || 'Failed to resend invite');
+      // 429: show the server's wait message and hold Resend for Retry-After (that person, or every row for the per-admin limit).
+      resendRetry.arm(err, inviteKey(user));
+      toast.error(apiErrorMessage(err, 'Failed to resend invite'));
     } finally {
       setActing(false);
     }
   };
 
   const closeDrawer = useCallback(() => setDrawerUser(null), []);
+  // GET /users/{id} reports `pending_email` (an e-mail change waiting for the owner's code); list rows do not.
+  const drawerDetailId = drawerUser && !isPending(drawerUser) && !isDeactivated(drawerUser) ? drawerUser.id : null;
+  const { data: drawerDetail } = useAsyncResource(
+    async () => (drawerDetailId ? unwrap(await usersApi.getUser(drawerDetailId)) : null),
+    [drawerDetailId],
+  );
+  const drawerPendingEmail = drawerUser && drawerDetail && String(drawerDetail.id) === String(drawerUser.id)
+    ? requestedEmailOf(drawerDetail) : null;
 
   const askToggle = (user) => {
     setDrawerUser(null);
@@ -455,13 +470,13 @@ function StaffWorkspace() {
       ) : null}
       {isPending(user) ? (
         <span
-          onMouseEnter={(e) => show(e, 'Resend activation email', 'top')}
+          onMouseEnter={(e) => show(e, resendRetry.disabled(inviteKey(user)) ? `Wait ${waitText(resendRetry.seconds(inviteKey(user)))}` : 'Resend activation email', 'top')}
           onMouseLeave={hide}
         >
           <IconButton
             icon="send"
-            label={`Resend invite to ${fullName(user)}`}
-            disabled={acting}
+            label={resendRetry.disabled(inviteKey(user)) ? `Wait ${waitText(resendRetry.seconds(inviteKey(user)))} to resend` : `Resend invite to ${fullName(user)}`}
+            disabled={acting || resendRetry.disabled(inviteKey(user))}
             onClick={() => handleResend(user)}
           />
         </span>
@@ -744,10 +759,10 @@ function StaffWorkspace() {
               <button
                 type="button"
                 className="sd-btn sd-btn--teal sd-btn--sm"
-                disabled={acting}
+                disabled={acting || resendRetry.disabled(inviteKey(drawerUser))}
                 onClick={() => handleResend(drawerUser)}
               >
-                <Icon name="send" size={16} /> Resend invite
+                <Icon name="send" size={16} /> {resendRetry.disabled(inviteKey(drawerUser)) ? `Wait ${waitText(resendRetry.seconds(inviteKey(drawerUser)))}` : 'Resend invite'}
               </button>
             ) : null}
           </>
@@ -759,6 +774,7 @@ function StaffWorkspace() {
               <InfoList
                 items={[
                   { label: 'Email', value: drawerUser.email, full: true },
+                  ...(drawerPendingEmail ? [{ label: 'Email change pending', value: drawerPendingEmail, full: true }] : []),
                   { label: 'Phone', value: formatIndianPhone(drawerUser.phone_number || drawerUser.phone) || null },
                 ]}
               />

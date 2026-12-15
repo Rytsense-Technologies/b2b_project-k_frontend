@@ -16,6 +16,7 @@ import { collegesApi, universitiesApi, departmentsApi, fetchData } from '@/lib/a
 import { usersApi } from '@/lib/api/superadmin/users';
 import { asList, unwrap, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useInviteResendHold, inviteKey, waitText } from '@/hooks/useRetryAfter';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { useUrlState, writeAppUrl } from '@/hooks/useUrlState';
 import {
@@ -47,6 +48,7 @@ function CollegesView() {
   const [viewDeptsLoading, setViewDeptsLoading] = useState(false);
   const [viewDeptsError, setViewDeptsError] = useState('');
   const [resendingEmail, setResendingEmail] = useState(null);
+  const resendRetry = useInviteResendHold();
 
   // Every university for the filter and the form (API max page size is 100; the old call stopped at 25).
   const { data: uniData } = useAsyncResource(
@@ -176,11 +178,17 @@ function CollegesView() {
   };
 
   const handleResend = async (admin) => {
+    if (resendRetry.disabled(inviteKey(admin))) {
+      toast.error(`Please wait ${waitText(resendRetry.seconds(inviteKey(admin)))} and try again.`);
+      return;
+    }
     setResendingEmail(admin.email);
     try {
-      await usersApi.resendInvite(admin.email);
+      await usersApi.resendInvite(admin);
       toast.success(`Invite resent to ${admin.email}`);
     } catch (err) {
+      // 429: show the server's wait message and hold Resend for Retry-After (that person, or every row for the per-admin limit).
+      resendRetry.arm(err, inviteKey(admin));
       toast.error(apiErrorMessage(err, 'Could not resend the invite'));
     } finally {
       setResendingEmail(null);
@@ -446,6 +454,7 @@ function CollegesView() {
         deptsError={viewDeptsError}
         detailLoading={viewDetailLoading}
         resendingEmail={resendingEmail}
+        resendWaitFor={(admin) => resendRetry.seconds(inviteKey(admin))}
         onClose={closeDrawer}
         onEdit={openEdit}
         onToggle={askToggle}

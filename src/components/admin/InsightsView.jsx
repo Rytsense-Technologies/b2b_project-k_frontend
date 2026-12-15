@@ -336,7 +336,7 @@ export default function InsightsView({
             </Panel>
             <Panel title="Activity">
               <div className="an-facts">
-                <div><small>Watch time</small><b>{minutesLabel(t?.watch_minutes)}</b></div>
+                <div><small>Video progress (minutes)</small><b>{minutesLabel(t?.watch_minutes)}</b></div>
                 <div><small>Tutor questions</small><b>{countLabel(t?.qa)}</b></div>
                 <div><small>Quizzes taken</small><b>{countLabel(t?.assessments)}</b></div>
               </div>
@@ -400,7 +400,7 @@ export default function InsightsView({
                         <th>Department</th>
                         <th className="num">Students</th>
                         <th>Completion</th>
-                        <th className="num">Watch time</th>
+                        <th className="num">Video progress (minutes)</th>
                         <th className="num">Q&amp;A</th>
                         <th>Quiz avg</th>
                         <th className="num">Pass rate</th>
@@ -412,7 +412,7 @@ export default function InsightsView({
                           <td><SubjectName id={d.department_id} name={d.department} /></td>
                           <td className="num" data-label="Students">{countLabel(d.students)}</td>
                           <td data-label="Completion"><Meter value={d.completion} color={dataColor(String(d.department_id))} /></td>
-                          <td className="num" data-label="Watch time">{minutesLabel(d.watch_minutes)}</td>
+                          <td className="num" data-label="Video progress (minutes)">{minutesLabel(d.watch_minutes)}</td>
                           <td className="num" data-label="Q&A">{countLabel(d.qa)}</td>
                           <td data-label="Quiz avg"><ScoreCell value={d.quiz_avg} /></td>
                           <td className="num" data-label="Pass rate">{pct(d.pass_rate)}</td>
@@ -608,7 +608,7 @@ export default function InsightsView({
                           <th>Student</th>
                           {college ? <th>Department</th> : null}
                           <th>Completion</th>
-                          <th className="num">Watch time</th>
+                          <th className="num">Video progress (minutes)</th>
                           <th className="num">Q&amp;A</th>
                           <th className="num">Quizzes</th>
                           <th>Quiz avg</th>
@@ -620,7 +620,7 @@ export default function InsightsView({
                             <td><b>{s.student}</b><small className="ad-cell-sub"><BreakText>{s.email}</BreakText></small></td>
                             {college ? <td data-label="Department">{s.department || '—'}</td> : null}
                             <td data-label="Completion"><Meter value={s.completion} /></td>
-                            <td className="num" data-label="Watch time">{minutesLabel(s.watch_minutes)}</td>
+                            <td className="num" data-label="Video progress (minutes)">{minutesLabel(s.watch_minutes)}</td>
                             <td className="num" data-label="Q&A">{countLabel(s.qa)}</td>
                             <td className="num" data-label="Quizzes">{countLabel(s.assessments)}</td>
                             <td data-label="Quiz avg"><ScoreCell value={s.quiz_avg} /></td>

@@ -18,6 +18,7 @@ import { QuirriSelect } from '@/components/superadmin/quirri-ui';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { auditLogsApi, collegesApi, fetchData } from '@/lib/api/superadmin/modules';
 import { asList, apiErrorMessage, fetchOptional } from '@/lib/api/superadmin/http';
+import { formatCount } from '@/lib/superadmin/format';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useUrlState } from '@/hooks/useUrlState';
 import { useDebouncedUrlSearch, pageParam } from '@/lib/superadmin/listState';
@@ -121,13 +122,21 @@ function AuditView() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      await auditLogsApi.export({
+      const result = await auditLogsApi.export({
         search: url.q || undefined,
         module: url.module || undefined,
         college_id: url.college || undefined,
         range,
       });
-      toast.success('Audit log downloaded.');
+      if (result?.truncated) {
+        // The export holds at most X-Export-Row-Limit rows; say so instead of a plain "downloaded".
+        toast(
+          `Only the first ${formatCount(result.rowLimit || 5000)} rows were exported. Narrow the date range or filters to export the rest.`,
+          { duration: 8000 },
+        );
+      } else {
+        toast.success('Audit log downloaded.');
+      }
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not export the audit log.'));
     } finally {

@@ -1,5 +1,6 @@
 import { usersApi } from '@/lib/api/superadmin/users';
-import { asList, unwrap } from '@/lib/api/superadmin/http';
+import { unwrap } from '@/lib/api/superadmin/http';
+import { departmentsApi } from '@/lib/api/superadmin/modules';
 import { ROLES } from '@/lib/permissions';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 
@@ -73,6 +74,30 @@ export async function loadHodOptions(tenantId, dept) {
   return staff
     .filter((u) => u.is_active !== false && inDepartment(u, dept))
     .map((u) => ({ value: u.id, label: personLabel(u) }));
+}
+
+/**
+ * HOD picker options for a NEW department: every active HOD account of the college. The server moves
+ * the chosen HOD into the new department (2.5). An HOD who already heads an active department is
+ * refused (422), so they are marked "heads CSE" here; the server message still covers any race.
+ */
+export async function loadCreateHodOptions(tenantId) {
+  if (!tenantId) return [];
+  const [hods, depts] = await Promise.all([
+    listUsers(ROLES.HOD, tenantId),
+    fetchAllPages(async (p) => unwrap(await departmentsApi.list({ ...p, college_id: tenantId, is_active: true })))
+      .then((res) => res.items),
+  ]);
+  const heads = new Map();
+  depts.forEach((d) => {
+    if (d?.hod_user_id && isActiveDept(d)) heads.set(String(d.hod_user_id), d.name || d.code);
+  });
+  return hods
+    .filter((u) => u?.id && u.is_active !== false)
+    .map((u) => {
+      const headOf = heads.get(String(u.id));
+      return { value: u.id, label: headOf ? `${personLabel(u)} (heads ${headOf})` : personLabel(u) };
+    });
 }
 
 /** Does this user belong to the department? Backend may send id or name. */

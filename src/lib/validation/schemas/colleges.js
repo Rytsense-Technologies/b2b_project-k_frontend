@@ -50,7 +50,12 @@ export const collegeUpdateSchema = z
   .object({
     name: institutionNameField('College name', 'college'),
     ...indiaLocationFields,
-    student_seat_cap: positiveIntField('Seat cap', { required: true, max: 500000 }),
+    // PATCH answers 422 for student_seat_cap: null; same sentence here so the form never sends it.
+    student_seat_cap: positiveIntField('Seat cap', {
+      required: true,
+      max: 500000,
+      requiredMessage: 'The seat cap cannot be removed. Enter the number of seats.',
+    }),
   })
   .superRefine(refineIndiaDistrict)
   .superRefine(refineIndiaPincode);

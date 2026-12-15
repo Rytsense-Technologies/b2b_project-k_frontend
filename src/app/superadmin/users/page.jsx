@@ -37,6 +37,7 @@ import { usersApi } from '@/lib/api/superadmin/users';
 import { collegesApi, departmentsApi, fetchData } from '@/lib/api/superadmin/modules';
 import { unwrap, asList, apiErrorMessage, applyApiFieldErrors } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useInviteResendHold, inviteKey, waitText } from '@/hooks/useRetryAfter';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
 import { ROLES } from '@/lib/permissions';
 import { platformUserCreateSchema, platformUserProfileSchema } from '@/lib/validation';
@@ -45,7 +46,7 @@ import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTime, formatIndianPhone, collegeOptionLabel } from '@/lib/superadmin/format';
 import BreakText from '@/components/shared/BreakText';
-import { profileSavedMessage, requestedEmailOf, requestedEmailLine } from '@/lib/auth/emailChange';
+import { profileSavedMessage, requestedEmailOf } from '@/lib/auth/emailChange';
 
 const ROLE_OPTIONS = [
   { value: '', label: 'All roles' },
@@ -240,10 +241,8 @@ function CreateUserModal({ open, colleges, defaultCollegeId, onClose, onSaved })
         year_of_study: isStudent ? (values.year_of_study ?? undefined) : undefined,
         program_id: isStudent ? (values.program_id || undefined) : undefined,
         semester_id: isStudent ? (values.semester_id || undefined) : undefined,
-        // Students + teaching (D-06 programme duration cap for load).
-        course_duration_years: (isStudent || isTeaching)
-          ? (values.course_duration_years || undefined)
-          : undefined,
+        // Students only: the API drops course_duration_years / year_of_study for faculty and HODs.
+        course_duration_years: isStudent ? (values.course_duration_years || undefined) : undefined,
         assigned_years: isTeaching ? (values.assigned_years || undefined) : undefined,
         assigned_semesters: isTeaching ? (values.assigned_semesters || undefined) : undefined,
       });
@@ -686,11 +685,20 @@ function StatusConfirm({ user, busy, lastAdmin, onCancel, onConfirm }) {
 }
 
 /* -------------------------------------------------------------- drawer */
-function UserDrawer({ user, isSelf, requestedEmail, acting, onClose, onResend, onRevoke, onToggle, onChangeRole, onPlacement, onEditProfile }) {
+function UserDrawer({ user, isSelf, requestedEmail, acting, resendWait = 0, onClose, onResend, onRevoke, onToggle, onChangeRole, onPlacement, onEditProfile }) {
+  // GET /users/{id} reports `pending_email` (an e-mail change waiting for the owner's code); list rows do not.
+  const detailId = user && !isPending(user) && !isDeactivated(user) ? user.id : null;
+  const { data: detail } = useAsyncResource(
+    async () => (detailId ? unwrap(await usersApi.getUser(detailId)) : null),
+    [detailId],
+  );
   if (!user) return null;
   const name = displayName(user);
   const pending = isPending(user);
   const deactivated = isDeactivated(user);
+  // The server's answer wins once loaded (null after the owner confirmed); until then, a change asked in this visit.
+  const loadedDetail = detail && String(detail.id) === String(user.id) ? detail : null;
+  const pendingEmail = loadedDetail ? requestedEmailOf(loadedDetail) : requestedEmail;
 
   let footer;
   if (pending) {
@@ -702,8 +710,8 @@ function UserDrawer({ user, isSelf, requestedEmail, acting, onClose, onResend, o
         <button type="button" className="sd-btn sd-btn--danger sd-btn--sm" onClick={() => onRevoke(user)} disabled={acting || isSelf}>
           Cancel invite
         </button>
-        <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" onClick={() => onResend(user)} disabled={acting}>
-          <Icon name="send" size={16} /> Resend invite
+        <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" onClick={() => onResend(user)} disabled={acting || resendWait > 0}>
+          <Icon name="send" size={16} /> {resendWait > 0 ? `Wait ${waitText(resendWait)}` : 'Resend invite'}
         </button>
       </>
     );
@@ -770,7 +778,7 @@ function UserDrawer({ user, isSelf, requestedEmail, acting, onClose, onResend, o
         <InfoList
           items={[
             { label: 'Email', value: user.email, full: true },
-            ...(requestedEmail ? [{ label: 'New email', value: requestedEmailLine(requestedEmail), full: true }] : []),
+            ...(pendingEmail ? [{ label: 'Email change pending', value: pendingEmail, full: true }] : []),
             { label: 'Phone', value: formatIndianPhone(user.phone_number || user.phone) || null },
             { label: 'Role', value: roleLabel(user.role) },
             { label: 'Institution', value: institutionOf(user) },
@@ -864,6 +872,7 @@ function UsersView() {
   const [roleConfirmed, setRoleConfirmed] = useState({ replaceHod: false, confirmLastAdmin: false });
   const [lastAdmin, setLastAdmin] = useState(false);
   const [acting, setActing] = useState(false);
+  const resendRetry = useInviteResendHold();
   const [drawerUser, setDrawerUser] = useState(null);
   const [placementUser, setPlacementUser] = useState(null);
   const [confirmUser, setConfirmUser] = useState(null);
@@ -974,11 +983,14 @@ function UsersView() {
   };
 
   const handleResend = async (user) => {
+    if (resendRetry.disabled(inviteKey(user))) return;
     setActing(true);
     try {
-      await usersApi.resendInvite(user.email);
+      await usersApi.resendInvite(user);
       toast.success('Invite resent');
     } catch (err) {
+      // 429: show the server's wait message and hold Resend for Retry-After (that person, or every row for the per-admin limit).
+      resendRetry.arm(err, inviteKey(user));
       toast.error(apiErrorMessage(err, 'Failed to resend invite'));
     } finally {
       setActing(false);
@@ -1055,7 +1067,12 @@ function UsersView() {
     return [
       { label: 'View details', icon: 'eye', onClick: () => setDrawerUser(user) },
       { label: 'Edit profile', icon: 'edit', disabled: acting, onClick: () => setEditUser(user) },
-      pending ? { label: 'Resend invite', icon: 'send', disabled: acting, onClick: () => handleResend(user) } : null,
+      pending ? {
+        label: resendRetry.disabled(inviteKey(user)) ? `Resend invite (wait ${waitText(resendRetry.seconds(inviteKey(user)))})` : 'Resend invite',
+        icon: 'send',
+        disabled: acting || resendRetry.disabled(inviteKey(user)),
+        onClick: () => handleResend(user),
+      } : null,
       pending && !self ? { label: 'Cancel invite', icon: 'x', danger: true, disabled: acting, onClick: () => askRevoke(user) } : null,
       !pending && !deactivated && !self ? { label: 'Change role', icon: 'shield', disabled: acting, onClick: () => openRoleChange(user) } : null,
       user.role === ROLES.STUDENT && !deactivated && user.department_id
@@ -1299,6 +1316,7 @@ function UsersView() {
         isSelf={isSelf(drawerUser)}
         requestedEmail={drawerUser ? requestedEmails[drawerUser.id] : null}
         acting={acting}
+        resendWait={resendRetry.seconds(inviteKey(drawerUser))}
         onClose={closeDrawer}
         onResend={handleResend}
         onRevoke={askRevoke}

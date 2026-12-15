@@ -51,9 +51,9 @@ const nextConfig = {
       ]),
     ],
   },
-  // REL-05: quiz generation is one request that can take up to 300 s (nginx allows that too). When this
+  // REL-05: quiz generation is one request that can take up to 330 s (the proxy allows that too). When this
   // server proxies the API itself (API_PROXY_TARGET), keep the connection open longer than that.
-  ...(apiProxyTarget ? { experimental: { proxyTimeout: 310_000 } } : {}),
+  ...(apiProxyTarget ? { experimental: { proxyTimeout: 340_000 } } : {}),
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },

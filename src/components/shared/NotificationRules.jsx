@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import Switch from '@/components/shared/Switch';
 import { Icon } from '@/components/student/ui';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
+import { useRetryAfter } from '@/hooks/useRetryAfter';
 import { notificationRulesApi } from '@/lib/api/notificationRules';
 import { requestAlertsRefresh } from '@/lib/notifications/scenarios';
 import { apiErrorMessage } from '@/lib/api/superadmin/http';
@@ -61,6 +62,8 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState({});
   const [testing, setTesting] = useState('');
+  // 5 test e-mails per user per 10 minutes: one hold for every Send-test button (the limit is per person).
+  const testHold = useRetryAfter();
   const reqRef = useRef(0);
   const { show: showTip, hide: hideTip, TipLayer } = useQuirriTip();
 
@@ -113,6 +116,7 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
   };
 
   const sendTest = async (ev) => {
+    if (testHold.disabled) return;
     setTesting(ev.id);
     try {
       const row = await notificationRulesApi.sendTest(ev.id);
@@ -123,6 +127,7 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
       else toast.success(`Test “${ev.name}” email sent to you`);
       requestAlertsRefresh();
     } catch (err) {
+      testHold.arm(err);
       toast.error(apiErrorMessage(err, 'Could not send the test email.'));
     } finally {
       setTesting('');
@@ -160,6 +165,9 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
   return (
     <div className="nr-stack">
       {!canEdit ? <p className="nr-intro">View only — you can’t change these rules.</p> : null}
+      {canTest && testHold.disabled ? (
+        <p className="nr-intro" role="status">Test emails paused. Wait {testHold.seconds}s to send another.</p>
+      ) : null}
 
       {!groups.length ? (
         <section className="nr-card nr-state" role="status">
@@ -183,6 +191,7 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
                 const frozen = Boolean(ev.mandatory) || locked;
                 const checked = ev.mandatory ? true : (locked ? Boolean(ev.effective ?? ev.enabled) : Boolean(ev.enabled));
                 const showTest = canTest && ev.testable !== false;
+                const testTip = testHold.disabled ? `Wait ${testHold.seconds}s` : 'Send a test to you';
                 const freezeTip = ev.mandatory ? 'Always on' : (locked ? (ev.locked_reason || 'You can’t change this') : '');
                 return (
                   <li key={ev.id} className={`nr-row${frozen ? ' is-locked' : ''}`}>
@@ -195,11 +204,13 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
                           type="button"
                           className="nr-iconbtn"
                           onClick={() => sendTest(ev)}
-                          disabled={Boolean(testing)}
-                          aria-label={`Send a test “${ev.name}” email to yourself`}
-                          onMouseEnter={(e) => showTip(e, 'Send a test to you', 'top')}
+                          disabled={Boolean(testing) || testHold.disabled}
+                          aria-label={testHold.disabled
+                            ? `Wait ${testHold.seconds}s before sending another test email`
+                            : `Send a test “${ev.name}” email to yourself`}
+                          onMouseEnter={(e) => showTip(e, testTip, 'top')}
                           onMouseLeave={hideTip}
-                          onFocus={(e) => showTip(e, 'Send a test to you', 'top')}
+                          onFocus={(e) => showTip(e, testTip, 'top')}
                           onBlur={hideTip}
                         >
                           <Icon name={testing === ev.id ? 'refresh' : 'send'} size={16} />
