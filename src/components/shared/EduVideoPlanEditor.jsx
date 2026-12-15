@@ -753,6 +753,9 @@ export default function EduVideoPlanEditor({
                     </span>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
+                      // FE-15: a new element per slide, so one failed preview (hidden in onError) does
+                      // not stay hidden for every later slide.
+                      key={`${jobId}-${sceneIndex}`}
                       src={eduVideoApi.getSceneImageUrl(jobId, sceneIndex)}
                       alt={`Slide ${sceneIndex + 1} preview`}
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}

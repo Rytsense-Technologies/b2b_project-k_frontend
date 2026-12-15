@@ -29,13 +29,12 @@ import { eduVideoApi, JOB_STATUS, computeJobProgress, renderTimeNote, summarizeE
 import { UNPUBLISHED, publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishErrorMessage } from '@/lib/admin/publish';
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useJobPoll, patchJobPayload, isJobStalled } from '@/hooks/useJobPoll';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import {
   scopeChip, ReadOnlyNote, SubjectTag, ageLabel, useFacultySubjects, useSubjectColor,
 } from '@/components/faculty/facultyKit';
 
-const POLL_ACTIVE_MS = 4000;
-const POLL_IDLE_MS = 20000;
 const PAGE_SIZE = 20;     // rows per tab page
 
 const canPreview = (job) => job?.status === JOB_STATUS.DONE && Boolean(job?.output_path);
@@ -47,6 +46,10 @@ function isJobGenerating(job) {
 
 function progressBadge(job) {
   if (job.status === JOB_STATUS.FAILED) return { label: 'Failed', tone: 'err', progress: null, error: job.error };
+  // A job untouched for 30 minutes is stuck, not still working (same rule as the Content page and the poll).
+  if (isJobStalled(job)) {
+    return { label: 'Stalled', tone: 'off', progress: null, error: null, note: 'No progress for over 30 minutes. Ask your college admin to upload it again.' };
+  }
   if (!canPreview(job)) {
     const rendering = job.status === JOB_STATUS.RENDERING;
     const label = job.stage_label
@@ -206,49 +209,13 @@ export default function FacultyVideosPage() {
     if (url.job) setUrl({ job: '' });
   };
 
-  // Live refresh without flipping loading. Faster while generation is active; slower when idle.
-  const pollInFlight = useRef(false);
-  const reloadRef = useRef(reloadAll);
-  const rowsRef = useRef(rows);
-  reloadRef.current = reloadAll;
-  rowsRef.current = rows;
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer = null;
-    const schedule = (ms) => {
-      clearTimeout(timer);
-      timer = setTimeout(tick, ms);
-    };
-    const tick = () => {
-      if (cancelled) return;
-      if (typeof document !== 'undefined' && document.hidden) {
-        schedule(POLL_IDLE_MS);
-        return;
-      }
-      if (pollInFlight.current) {
-        schedule(POLL_ACTIVE_MS);
-        return;
-      }
-      pollInFlight.current = true;
-      reloadRef.current({ silent: true })
-        .catch(() => {})
-        .finally(() => {
-          pollInFlight.current = false;
-          if (!cancelled) schedule(rowsRef.current.some(isJobGenerating) ? POLL_ACTIVE_MS : POLL_IDLE_MS);
-        });
-    };
-    schedule(POLL_IDLE_MS);
-    const onVis = () => {
-      if (!document.hidden && !pollInFlight.current) schedule(250);
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, []);
+  // FE-02: generating rows are checked one by one every few seconds (no list or count calls); the list
+  // and the tab counts reload once a minute while nothing runs, and a stuck job stops the fast poll.
+  useJobPoll({
+    jobs: rows,
+    reloadAll,
+    patch: (byId) => list.setData((prev) => (prev?.res ? { ...prev, res: patchJobPayload(prev.res, byId) } : prev)),
+  });
 
   const publish = async (job) => {
     setPublishingId(job.job_id);

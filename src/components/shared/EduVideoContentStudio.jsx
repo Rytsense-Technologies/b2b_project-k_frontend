@@ -46,7 +46,7 @@ import {
   uploadTooLargeMessage,
 } from '@/lib/api/admin/eduVideo';
 import MultiDocumentPicker, { validateDocuments } from '@/components/shared/MultiDocumentPicker';
-import { mcqApi, mcqGenerateErrorMessage, mcqSetState, waitForMcqGeneration } from '@/lib/api/mcq';
+import { mcqApi, mcqGenerateErrorMessage, mcqSetState, waitForMcqGeneration, isMcqGenerateTimeout } from '@/lib/api/mcq';
 import { useRetryAfter } from '@/hooks/useRetryAfter';
 import { canRetryFailedJob, isRegenerating } from '@/lib/admin/videoRetry';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -56,9 +56,9 @@ import { useTabParam, useUrlState } from '@/hooks/useUrlState';
 import { FIELD_RULES } from '@/lib/validation';
 import { nameProblem } from '@/lib/validation/names';
 import BreakText from '@/components/shared/BreakText';
+import { useJobPoll, patchJobPayload } from '@/hooks/useJobPoll';
+import { reportListCap } from '@/lib/api/listCap';
 
-const POLL_ACTIVE_MS = 4000;
-const POLL_IDLE_MS = 20000;
 const PAGE_SIZE = 25;
 /** GET /edu_video/jobs caps page_size at 100: walk the pages instead of stopping at the first 100. */
 const FETCH_PAGE = 100;
@@ -89,10 +89,8 @@ async function fetchAllJobs(params) {
     rest.forEach((r) => items.push(...asList(r, [])));
   }
   const seen = new Set();
-  return {
-    items: items.filter((j) => (seen.has(j.job_id) ? false : seen.add(j.job_id))),
-    total,
-  };
+  const unique = items.filter((j) => (seen.has(j.job_id) ? false : seen.add(j.job_id)));
+  return { items: unique, total, truncated: reportListCap(unique.length, total) }; // FE-20
 }
 
 const canPreview = (job) => job?.status === JOB_STATUS.DONE && Boolean(job?.output_path);
@@ -108,6 +106,7 @@ function isJobGenerating(job) {
  *   not yet rendered            -> Generating / Rendering
  *   DONE, sent_to_hod_at unset  -> Ready to send (College Admin previews, then sends)
  *   DONE, sent_to_hod_at set    -> With HOD (department review)
+ *   ... and changes_requested_at -> Changes requested (back with the College Admin, DATA-04)
  *   DONE, published_at set      -> Published (live for students)
  *   FAILED                      -> Failed
  */
@@ -128,7 +127,7 @@ function chapterName(job) {
 /** What an unlinked chapter needs next (D-27): it can be neither sent for review nor published. */
 function unlinkedNote(stage) {
   if (stage === 'published') return 'Not linked to a chapter, so students can’t find it. Unpublish it, then link it.';
-  if (stage === 'awaiting_approval') return 'Not linked to a chapter. Link it before it can be published.';
+  if (stage === 'awaiting_approval' || stage === 'changes_requested') return 'Not linked to a chapter. Link it before it can be published.';
   if (stage === 'completed') return 'Not linked to a chapter. Link it before sending to the HOD.';
   return 'Not linked to a chapter';
 }
@@ -146,6 +145,8 @@ function computeStage(job) {
   if (isStalled(job)) return 'stalled';
   if (!canPreview(job)) return 'generating';
   if (job.published_at) return 'published';
+  // DATA-04: the reviewer sent it back, so it waits for the College Admin, not the HOD.
+  if (job.sent_to_hod_at && job.changes_requested_at) return 'changes_requested';
   if (job.sent_to_hod_at) return 'awaiting_approval';
   return 'completed';
 }
@@ -154,6 +155,7 @@ const STAGE_LABEL = {
   generating: 'Generating',
   completed: 'Ready to send',
   awaiting_approval: 'With HOD',
+  changes_requested: 'Changes requested',
   published: 'Published',
   failed: 'Failed',
   stalled: 'Stalled',
@@ -170,6 +172,11 @@ function statusBadge(job) {
       return { label: STAGE_LABEL.completed, tone: 'info', progress: null, error: job?.error || null, filterKey: 'completed' };
     case 'awaiting_approval':
       return { label: STAGE_LABEL.awaiting_approval, tone: 'amber', progress: null, error: job?.error || null, filterKey: 'awaiting_approval' };
+    case 'changes_requested':
+      return {
+        label: STAGE_LABEL.changes_requested, tone: 'low', progress: null, error: job?.error || null, filterKey: 'changes_requested',
+        note: 'Sent back by the reviewer. Edit the slides and regenerate, or dismiss the request.',
+      };
     case 'published':
       return { label: 'Published', tone: 'good', progress: null, error: null, filterKey: 'published' };
     case 'stalled':
@@ -450,6 +457,7 @@ function ContentStudio({ platformScope = false }) {
     loading: jobsLoading,
     error: jobsError,
     reload: reloadJobs,
+    setData: setJobsData,
   } = useAsyncResource(
     () => fetchAllJobs({
       q: filters.q || undefined,
@@ -463,55 +471,19 @@ function ContentStudio({ platformScope = false }) {
   // Open change requests from the HOD / Faculty (cleared when a regenerated video finishes, or by publish / dismiss).
   const feedbackItems = useMemo(
     () => jobs
-      .filter((job) => Boolean(job?.changes_requested_at) && !job?.published_at)
+      // DATA-04: the same rule as GET /edu-video/pending-changes (sent to the HOD, a real request, not published).
+      .filter((job) => Boolean(job?.changes_requested_at) && Boolean(job?.sent_to_hod_at) && !job?.published_at)
       .sort((a, b) => (Date.parse(b.changes_requested_at) || 0) - (Date.parse(a.changes_requested_at) || 0)),
     [jobs],
   );
 
-  // Silent poll — do not set loading (that re-rendered the whole page every 4s).
-  const jobsPollInFlight = useRef(false);
-  const reloadJobsRef = useRef(reloadJobs);
-  const jobsRef = useRef(jobs);
-  reloadJobsRef.current = reloadJobs;
-  jobsRef.current = jobs;
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer = null;
-    const busy = () => jobsRef.current.some((j) => isJobGenerating(j) && !isStalled(j));
-    const schedule = (ms) => {
-      clearTimeout(timer);
-      timer = setTimeout(tick, ms);
-    };
-    function tick() {
-      if (cancelled) return;
-      if (typeof document !== 'undefined' && document.hidden) {
-        schedule(POLL_IDLE_MS);
-        return;
-      }
-      if (jobsPollInFlight.current) {
-        schedule(POLL_ACTIVE_MS);
-        return;
-      }
-      jobsPollInFlight.current = true;
-      reloadJobsRef.current({ silent: true })
-        .catch(() => {})
-        .finally(() => {
-          jobsPollInFlight.current = false;
-          if (!cancelled) schedule(busy() ? POLL_ACTIVE_MS : POLL_IDLE_MS);
-        });
-    }
-    schedule(busy() ? POLL_ACTIVE_MS : POLL_IDLE_MS);
-    const onVis = () => {
-      if (!document.hidden && !jobsPollInFlight.current) schedule(250);
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [reloadJobs]);
+  // FE-01: live status without re-downloading the whole list - only generating jobs are asked about
+  // every few seconds; the full list reloads once a minute while nothing runs (useJobPoll).
+  useJobPoll({
+    jobs,
+    reloadAll: reloadJobs,
+    patch: (byId) => setJobsData((prev) => patchJobPayload(prev, byId)),
+  });
 
   const openFeedbackEdit = (job) => {
     setEditJob({ ...job, status: job.status || JOB_STATUS.DONE });
@@ -612,9 +584,13 @@ function ContentStudio({ platformScope = false }) {
     try {
       readyToast(await mcqApi.generate(jobId));
     } catch (err) {
-      if (err?.response?.status === 409) {
-        // Already generating (another click / another admin): wait for that run instead of failing.
-        const waitId = toast.loading(mcqGenerateErrorMessage(err));
+      // REL-05: 409 already running, or the long generate call timed out — poll; never POST generate again.
+      if (err?.response?.status === 409 || isMcqGenerateTimeout(err)) {
+        const waitId = toast.loading(
+          isMcqGenerateTimeout(err)
+            ? 'The connection dropped — checking whether generation finished…'
+            : mcqGenerateErrorMessage(err),
+        );
         const doc = await waitForMcqGeneration(jobId);
         toast.dismiss(waitId);
         if (doc?.status === 'ready') readyToast(doc);
@@ -781,6 +757,7 @@ function ContentStudio({ platformScope = false }) {
     { value: 'generating', label: STAGE_LABEL.generating },
     { value: 'completed', label: STAGE_LABEL.completed },
     { value: 'awaiting_approval', label: STAGE_LABEL.awaiting_approval },
+    ...(stageCounts.changes_requested ? [{ value: 'changes_requested', label: STAGE_LABEL.changes_requested }] : []),
     { value: 'published', label: STAGE_LABEL.published },
     { value: 'failed', label: STAGE_LABEL.failed },
     ...(stageCounts.stalled ? [{ value: 'stalled', label: STAGE_LABEL.stalled }] : []),
@@ -871,6 +848,17 @@ function ContentStudio({ platformScope = false }) {
     } else if (stage === 'awaiting_approval') {
       primary = previewButton(job);
       menu = [regenerateItem(job), slidesItem(job), mcqItem(job), linkItem(job), historyItem(job)];
+    } else if (stage === 'changes_requested') {
+      primary = isRegenerating(job) ? (
+        <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" disabled>
+          <Icon name="refresh" size={14} /> Regenerating…
+        </button>
+      ) : (
+        <button type="button" className="sd-btn sd-btn--teal sd-btn--sm" onClick={() => openFeedbackEdit(job)}>
+          <Icon name="edit" size={14} /> Review edits
+        </button>
+      );
+      menu = [previewItem(job), regenerateItem(job), mcqItem(job), linkItem(job), historyItem(job)];
     } else if (stage === 'published') {
       primary = previewButton(job);
       menu = [mcqItem(job), linkItem(job), historyItem(job), unpublishItem(job), removeItem(job)];
@@ -1059,6 +1047,9 @@ function ContentStudio({ platformScope = false }) {
                   { key: 'generating', label: STAGE_LABEL.generating, value: stageCounts.generating || 0, tone: 'neutral' },
                   { key: 'completed', label: STAGE_LABEL.completed, value: stageCounts.completed || 0, tone: 'info' },
                   { key: 'awaiting_approval', label: STAGE_LABEL.awaiting_approval, value: stageCounts.awaiting_approval || 0, tone: 'warn' },
+                  ...(stageCounts.changes_requested
+                    ? [{ key: 'changes_requested', label: STAGE_LABEL.changes_requested, value: stageCounts.changes_requested, tone: 'purple' }]
+                    : []),
                   { key: 'published', label: STAGE_LABEL.published, value: stageCounts.published || 0, tone: 'good' },
                   { key: 'failed', label: STAGE_LABEL.failed, value: (stageCounts.failed || 0) + (stageCounts.stalled || 0), tone: 'bad' },
                 ]}

@@ -11,6 +11,33 @@ import { applyFieldFilter, FIELD_RULES } from '@/lib/validation';
 /** POST /voice_qna/chat accepts 1 to 500 characters (FIELD_RULES.voiceQuestion). */
 const TYPED_MAX = FIELD_RULES.voiceQuestion.max;
 const SLOW_JOIN_MS = 15000;
+const MIC_TIMEOUT_MS = 8000;
+/** FE-10: transcript refresh during a live call (skipped while the tab is hidden or a load is running). */
+const LIVE_POLL_MS = 12000;
+
+/**
+ * FE-03: ask for the microphone with a time limit. If the browser answers after the limit (the student
+ * was slow to allow it), the late stream is stopped at once, so the recording light does not stay on.
+ */
+export function requestMicWithTimeout(getUserMedia, ms = MIC_TIMEOUT_MS) {
+  let timer = null;
+  let timedOut = false;
+  const media = getUserMedia();
+  media.then((stream) => {
+    if (timedOut) stream?.getTracks?.().forEach((t) => t.stop());
+  }, () => {});
+  return Promise.race([
+    media.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        const timeout = new Error('Microphone timed out');
+        timeout.name = 'TimeoutError';
+        reject(timeout);
+      }, ms);
+    }),
+  ]);
+}
 
 function formatWhen(iso) {
   if (!iso) return '';
@@ -33,6 +60,9 @@ export default function VoiceQnaPanel({
   const roomRef = useRef(null);
   const audioEls = useRef([]);
   const pollRef = useRef(null);
+  const pollBusy = useRef(false);
+  /** FE-04: bumped by every new call and by leaving the page; an older call's awaits stop when it changes. */
+  const callSeq = useRef(0);
   const chatRef = useRef(null);
   const transcriptRef = useRef(null);
   /** The conversation the student chose last: an answer or a poll of another one must not pull them back. */
@@ -97,6 +127,7 @@ export default function VoiceQnaPanel({
     const onLeave = () => { roomRef.current?.disconnect(); };
     window.addEventListener('pagehide', onLeave);
     return () => {
+      callSeq.current += 1; // FE-04: a call still being set up must not go live on a closed page
       window.removeEventListener('pagehide', onLeave);
       disconnectRoom();
     };
@@ -200,22 +231,17 @@ export default function VoiceQnaPanel({
     setPhase('connecting');
     setTutorJoined(false);
     setLastStart({ resumeId });
+    callSeq.current += 1;
+    const seq = callSeq.current;
+    const current = () => callSeq.current === seq;
     await disconnectRoom();
 
     // 1) Microphone permission first, so "denied" is reported as exactly that.
     try {
-      const probe = await Promise.race([
-        navigator.mediaDevices.getUserMedia({ audio: true }),
-        new Promise((_, reject) => {
-          setTimeout(() => {
-            const timeout = new Error('Microphone timed out');
-            timeout.name = 'TimeoutError';
-            reject(timeout);
-          }, 8000);
-        }),
-      ]);
+      const probe = await requestMicWithTimeout(() => navigator.mediaDevices.getUserMedia({ audio: true }));
       probe.getTracks().forEach((t) => t.stop());
     } catch (err) {
+      if (!current()) return;
       const denied = err?.name === 'NotAllowedError' || err?.name === 'SecurityError';
       const timedOut = err?.name === 'TimeoutError';
       await failCall({
@@ -234,8 +260,10 @@ export default function VoiceQnaPanel({
     // 2) The HTTP call - a backend / voice-server problem or the chapter not ready.
     let ticket;
     try {
+      if (!current()) return;
       ticket = await voiceQnaApi.start(resumeId ? { conversationId: resumeId } : { jobId: targetJob });
     } catch (err) {
+      if (!current()) return;
       const status = err?.status;
       await failCall({
         kind: 'http',
@@ -248,6 +276,7 @@ export default function VoiceQnaPanel({
 
     // 3) The call succeeded but the audio connection (LiveKit) failed -
     //    a browser <-> LiveKit network/microphone problem, not the backend.
+    if (!current()) return;
     const id = ticket?.conversation_id;
     setConversationId(id);
     if (wantedRef.current === viewing) {
@@ -275,6 +304,7 @@ export default function VoiceQnaPanel({
       });
       room.on(RoomEvent.AudioPlaybackStatusChanged, () => setNeedsAudioUnlock(!room.canPlaybackAudio));
       room.on(RoomEvent.Disconnected, () => {
+        if (!current()) return; // FE-04: page left or a newer call started - nothing of this call to update
         setPhase('idle');
         setTutorJoined(false);
         setNeedsAudioUnlock(false);
@@ -285,16 +315,30 @@ export default function VoiceQnaPanel({
         if (id) loadDetail(id, { quiet: true });
       });
       await room.connect(url, ticket.livekit_token);
+      if (!current()) { // FE-04: left (or started another call) while connecting
+        room.disconnect().catch(() => {});
+        return;
+      }
       await room.localParticipant.setMicrophoneEnabled(true);
+      if (!current()) {
+        room.disconnect().catch(() => {});
+        return;
+      }
       setMicMuted(false);
       setNeedsAudioUnlock(!room.canPlaybackAudio);
       setPhase('live');
       if (id) {
         loadDetail(id, { quiet: true, scrollToEnd: true });
-        pollRef.current = setInterval(() => loadDetail(id, { quiet: true }), 5000);
+        clearInterval(pollRef.current);
+        pollRef.current = setInterval(() => {
+          if (document.hidden || pollBusy.current) return; // FE-10: no stacked or hidden-tab requests
+          pollBusy.current = true;
+          loadDetail(id, { quiet: true }).finally(() => { pollBusy.current = false; });
+        }, LIVE_POLL_MS);
       }
       loadList();
     } catch (err) {
+      if (!current()) return;
       console.error('[voice_qna] LiveKit connection failed:', url, err?.message || err);
       await failCall({
         kind: 'audio',
@@ -409,7 +453,7 @@ export default function VoiceQnaPanel({
   const shownConversations = conversations.filter((c) => c.has_questions !== false || c.id === selectedId);
 
   // Keep .sl-chat pinned to the newest message unless the student scrolled up to read history.
-  // Quiet 5s polls during a live call must not yank the scroll position.
+  // Quiet polls during a live call must not yank the scroll position.
   useEffect(() => {
     const el = chatRef.current;
     if (!el || !turns.length) return;
@@ -527,7 +571,7 @@ export default function VoiceQnaPanel({
                       type="button"
                       className="sd-btn sd-btn--outline sd-btn--sm"
                       onClick={() => {
-                        // Pin transcript to newest immediately; quiet 5s polls still honour stick-to-bottom.
+                        // Pin transcript to newest immediately; quiet polls still honour stick-to-bottom.
                         loadDetail(row.id, { scrollToEnd: true });
                         startCall({ resumeId: row.id });
                       }}

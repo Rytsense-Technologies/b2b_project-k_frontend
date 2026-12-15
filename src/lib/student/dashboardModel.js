@@ -80,7 +80,7 @@ export async function quizStatus(jobId) {
     }
     return { state: 'unavailable' };
   } catch {
-    return { state: 'unavailable' };
+    return { state: 'unavailable', failed: true }; // not kept by the quiz-state cache (FE-08)
   }
 }
 

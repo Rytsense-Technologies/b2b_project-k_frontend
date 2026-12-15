@@ -17,6 +17,7 @@ import { usePortalDocumentTitle } from '@/hooks/usePortalDocumentTitle';
 import SystemNotificationBell from '@/components/shared/SystemNotificationBell';
 import SkipLink from '@/components/shared/SkipLink';
 import ClientOnly from '@/components/shared/ClientOnly';
+import '@/styles/portalStyles';
 
 export default function FacultyLayout({ children }) {
   const pathname = usePathname();

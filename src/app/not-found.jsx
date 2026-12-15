@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import '@/styles/portalStyles';
 
 /**
  * D-22: Root branded 404 (unsigned / unknown routes).

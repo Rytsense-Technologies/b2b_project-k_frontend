@@ -206,7 +206,12 @@ function McqReview({ notice = null, chips: chipsProp = null, colorFor = null }) 
   }, { awaiting: 0, none: 0, approved: 0, all: 0 });
   // No ?tab=: open "Awaiting approval" when it has work, else the first tab that does.
   const listReady = !loading || jobs.length > 0;
-  const tab = explicitTab
+  // A link to one chapter (?job=, e.g. from a notification) opens the tab that chapter is in.
+  const linkedJob = !explicitTab && url.job && statesKnown ? filtered.find((j) => j.job_id === url.job) : null;
+  const linkedTab = linkedJob
+    ? (['awaiting', 'none', 'approved'].find((v) => inTab(v, stateOf(linkedJob))) || 'all')
+    : '';
+  const tab = explicitTab || linkedTab
     || (!listReady || !statesKnown ? 'awaiting' : (['awaiting', 'none', 'approved'].find((v) => counts[v] > 0) || 'all'));
   const shown = filtered.filter((j) => inTab(tab, stateOf(j)));
 

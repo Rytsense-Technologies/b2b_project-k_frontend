@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { withReadableMessage } from '@/lib/api/errors';
 import { isSessionChanged, reconcileSession, sessionHeaders } from '@/lib/auth/sessionSync';
 import { getApiBaseUrl, getApiOrigin } from '@/lib/apiConfig';
 
@@ -246,17 +247,13 @@ eduVideoClient.interceptors.response.use(
     const orig = err.config;
     if (isSessionChanged(err.response?.status, err.response?.data?.detail)) reconcileSession(); // D-33
     if (err.response?.status !== 401 || !orig || orig._retry) {
-      return Promise.reject(err);
+      return Promise.reject(withReadableMessage(err)); // FE-16
     }
     orig._retry = true;
-    try {
-      const { refreshSession } = await import('@/lib/axios');
-      await refreshSession();
-    } catch {
-      // Session really expired - go to login rather than show empty lists.
-      const { handleSessionExpired } = await import('@/lib/sessionExpiry');
-      handleSessionExpired();
-      return Promise.reject(err);
+    const { refreshOrExpire } = await import('@/lib/axios');
+    if (!(await refreshOrExpire())) {
+      const { markRenewFailed } = await import('@/lib/auth/refreshOutcome');
+      return Promise.reject(markRenewFailed(err)); // FE-09: still signed in
     }
     return eduVideoClient(orig);
   },

@@ -15,12 +15,13 @@ import { usePortalDocumentTitle } from '@/hooks/usePortalDocumentTitle';
 import SystemNotificationBell from '@/components/shared/SystemNotificationBell';
 import SkipLink from '@/components/shared/SkipLink';
 import ClientOnly from '@/components/shared/ClientOnly';
+import '@/styles/portalStyles';
 
 export default function SuperAdminLayout({ children }) {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const sidebarOpen = useAppSelector(selectSidebarOpen);
-  useHydrateProfile();
+  useHydrateProfile({ always: true }); // FE-06: the server's role decides the portal
   // Phones: the sidebar is off-canvas; this opens it as a drawer.
   const { navOpen, openNav, closeNav } = useMobileNav();
 

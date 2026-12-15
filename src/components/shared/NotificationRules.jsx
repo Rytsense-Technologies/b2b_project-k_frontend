@@ -115,10 +115,10 @@ export default function NotificationRules({ scope, scopeId, canTest = false }) {
   const sendTest = async (ev) => {
     setTesting(ev.id);
     try {
-      const row = await notificationRulesApi.sendTest(ev.id, { scope: activeScope, scopeId: activeScopeId });
+      const row = await notificationRulesApi.sendTest(ev.id);
       const status = row?.status_key || row?.status;
       if (status === 'failed') toast.error(row?.error || 'The test email could not be sent.');
-      else if (status === 'skipped') toast.error(row?.error || 'The test was skipped because this email is turned off.');
+      else if (status === 'skipped') toast.error(row?.error || 'The test email was not sent. Please try again.');
       else if (status === 'log_only') toast.success('Test recorded — email sending is not connected yet');
       else toast.success(`Test “${ev.name}” email sent to you`);
       requestAlertsRefresh();

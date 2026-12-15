@@ -53,6 +53,8 @@ const VoiceQnaPanel = dynamic(() => import('@/components/student/VoiceQnaPanel')
 
 const WATCH_HEARTBEAT_MS = 12000;
 const WATCH_VERIFY_MS = 15000;
+/** FE-07: the "verifying your progress" loop gives up after this many checks (about 5 minutes). */
+const WATCH_VERIFY_MAX = 20;
 
 /** Quiz states from GET /mcq/my-attempts (+ availability for watched, unattempted chapters) — no per-chapter N+1, no cap. */
 function useQuizStatuses(videos, watchCompleteByJob = {}) {
@@ -656,10 +658,13 @@ function SubjectView({
   const startVerify = useCallback((jobId) => {
     stopVerify();
     setVerifying(true);
+    let checks = 0;
     verifyRef.current = setInterval(async () => {
+      if (document.hidden) return; // FE-07: nothing to verify for a tab nobody is looking at
+      checks += 1;
       const { percent, maxPos } = lastClaimRef.current;
       const res = await persistProgress(jobId, percent, maxPos);
-      if (res?.watch_complete) stopVerify();
+      if (res?.watch_complete || checks >= WATCH_VERIFY_MAX) stopVerify();
     }, WATCH_VERIFY_MS);
   }, [persistProgress, stopVerify]);
 
@@ -688,8 +693,13 @@ function SubjectView({
   useEffect(() => {
     // Nothing is reported for a lecture that has not loaded, or failed to: watching starts with a video.
     if (!watching || !loaded || loadFailed || !activeJob?.job_id) return undefined;
+    // FE-07: report only when the watched position moved. A paused or finished video
+    // sent a PUT every 12 s (about 300 an hour per student) that could not change anything.
+    let sent = -1;
     const tick = () => {
       const { percent, maxPos } = claimFromPlayer();
+      if (sent >= 0 && Math.round(maxPos) === sent) return; // paused, ended or not moving: nothing new
+      sent = Math.round(maxPos);
       persistProgress(activeJob.job_id, percent, maxPos);
     };
     tick();

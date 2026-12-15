@@ -22,8 +22,15 @@ describe('FUN-001 year promotion', () => {
   it('knows a college was already promoted, from the preview or from a 409', () => {
     expect(isAlreadyPromoted({ preview: { already_promoted_this_year: true } })).toBe(true);
     expect(isAlreadyPromoted({ preview: { already_promoted_this_year: false } })).toBe(false);
-    expect(isAlreadyPromoted({ error: { response: { status: 409 } } })).toBe(true);
+    const already = 'Promotion already ran this academic year. Set repeat_confirmed=true to run it again.';
+    expect(isAlreadyPromoted({ error: { response: { status: 409, data: { detail: already } } } })).toBe(true);
     expect(isAlreadyPromoted({ error: { response: { status: 500 } } })).toBe(false);
     expect(isAlreadyPromoted({})).toBe(false);
+  });
+
+  it('WIRE-07: other 409s are not "already promoted", so the server sentence is shown', () => {
+    const missing = "The next academic year's semester is missing or archived. Restore it before promoting students.";
+    expect(isAlreadyPromoted({ error: { response: { status: 409, data: { detail: missing } } } })).toBe(false);
+    expect(isAlreadyPromoted({ error: { response: { status: 409 } } })).toBe(false);
   });
 });

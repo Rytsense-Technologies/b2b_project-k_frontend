@@ -14,6 +14,7 @@ import { useHydrateProfile } from '@/hooks/useHydrateProfile';
 import { MobileNavButton, MobileNavScrim, mobileNavShellClass, useMobileNav } from '@/components/shared/MobileNav';
 import SkipLink from '@/components/shared/SkipLink';
 import ClientOnly from '@/components/shared/ClientOnly';
+import '@/styles/portalStyles';
 
 export default function CollegeAdminLayout({ children }) {
   const pathname = usePathname();

@@ -578,7 +578,62 @@ export function passwordField(label = 'Password') {
     .refine(
       (v) => v.length === 0 || v.length > rule.max || isStrongPassword(v),
       PASSWORD_RULE_MESSAGE,
+    )
+    // WIRE-12: the server also refuses common passwords ("Password1", "Welcome@123").
+    // Shown only once the composition rule is met, so the person sees one message at a time.
+    .refine(
+      (v) => !isStrongPassword(v) || !isCommonPassword(v),
+      COMMON_PASSWORD_MESSAGE,
     );
+}
+
+/** Same sentence as the backend (app/utils/security.py validate_password_strength). */
+export const COMMON_PASSWORD_MESSAGE = 'Choose a password that is not commonly used.';
+
+/*
+ * Mirror of the backend's is_common_password (app/utils/security.py, PK-SEC-008). The backend list
+ * is short, so this is the full list, not a subset. Keep both in step when either changes.
+ */
+const COMMON_BASE_WORDS = new Set([
+  'password', 'passw0rd', 'p@ssword', 'p@ssw0rd', 'pass', 'passwd', 'welcome', 'welc0me',
+  'qwerty', 'qwertyuiop', 'qwertyui', 'asdf', 'asdfgh', 'asdfghjkl', 'zxcvbn', 'zxcvbnm', 'qazwsx',
+  'admin', 'administrator', 'root', 'superuser', 'letmein', 'iloveyou', 'love', 'monkey', 'dragon', 'sunshine',
+  'football', 'cricket', 'baseball', 'princess', 'master', 'login', 'abc', 'abcd', 'abcdef', 'abcdefg',
+  'changeme', 'secret', 'india', 'bharat', 'college', 'student', 'teacher', 'school', 'university', 'faculty',
+  'summer', 'winter', 'spring', 'autumn', 'hello', 'test', 'testing', 'user', 'guest', 'default', 'shadow',
+  'superman', 'batman', 'freedom', 'whatever', 'computer', 'internet', 'trustno', 'quirri',
+]);
+
+const KEYBOARD_RUNS = [
+  '1234567890', '0987654321', 'qwertyuiop', 'poiuytrewq', 'asdfghjkl', 'lkjhgfdsa', 'zxcvbnm', 'mnbvcxz',
+  'abcdefghijklmnopqrstuvwxyz', 'zyxwvutsrqponmlkjihgfedcba',
+];
+
+// Python's string.punctuation plus a space.
+const SYMBOLS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~ ';
+const DIGITS = '0123456789';
+
+function stripChars(text, chars, { left = true, right = true } = {}) {
+  let start = 0;
+  let end = text.length;
+  if (left) while (start < end && chars.includes(text[start])) start += 1;
+  if (right) while (end > start && chars.includes(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
+
+function isRun(text) {
+  if (text.length < 4) return false;
+  if (new Set(text).size === 1) return true;
+  return KEYBOARD_RUNS.some((run) => run.includes(text));
+}
+
+/** True for a common base word dressed up with case, numbers and a symbol, or a keyboard / number run. */
+export function isCommonPassword(v) {
+  const lowered = String(v ?? '').toLowerCase();
+  const trimmed = stripChars(lowered, SYMBOLS);
+  if (isRun(trimmed)) return true;
+  const base = stripChars(stripChars(trimmed, DIGITS + SYMBOLS, { left: false }), DIGITS + SYMBOLS, { right: false });
+  return COMMON_BASE_WORDS.has(base) || isRun(base);
 }
 
 /** The single helper/error text for new passwords. */

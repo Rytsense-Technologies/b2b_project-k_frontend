@@ -45,7 +45,8 @@ export function voiceQnaErrorMessage(status, data, fallback = 'Something went wr
       ? "This chapter can't be used for voice Q&A. Contact your admin."
       : 'Preparing this chapter, try again in a minute.';
   }
-  if (status === 422) return 'Choose a chapter before starting a conversation.';
+  // WIRE-10: a 422 from chat or rename is about what was typed (too long, empty name), not the chapter.
+  if (status === 422) return serverSentence(data) || validationSentence(data) || 'Check what you entered and try again.';
   if (status === 413) return (typeof data?.detail === 'string' && data.detail.trim()) || 'That message is too long. Shorten it and try again.';
   if (status === 429) return dailyCapMessage(data) || 'Please wait a moment.';
   // D-74: a 503 carries the server's own sentence for the student ("The voice tutor is not available right now ... or type your
@@ -110,6 +111,13 @@ export function serverSentence(data) {
   return detail;
 }
 
+/** The first readable message of a FastAPI validation list (422), without the "Value error," prefix. */
+export function validationSentence(data) {
+  const first = Array.isArray(data?.detail) ? data.detail.find((d) => typeof d?.msg === 'string') : null;
+  const text = first ? first.msg.replace(/^(Value error|Assertion failed),\s*/i, '').trim() : '';
+  return text && text.length <= 300 ? text : null;
+}
+
 /** Whether the start call is worth a Retry button (chapter preparing / voice server down). */
 export function voiceQnaCanRetry(status, data) {
   if (status === 409) return !preparationFailed(data);
@@ -117,17 +125,10 @@ export function voiceQnaCanRetry(status, data) {
   return status === 500 || status === 502 || status === 503;
 }
 
-/** Cookie-auth 401: refresh the platform session once, else send to login. */
+/** Cookie-auth 401: refresh the platform session once (only a real refusal sends to login). */
 async function refreshPlatformSession() {
-  try {
-    const { refreshSession } = await import('@/lib/axios');
-    await refreshSession();
-    return true;
-  } catch {
-    const { handleSessionExpired } = await import('@/lib/sessionExpiry');
-    handleSessionExpired();
-    return false;
-  }
+  const { refreshOrExpire } = await import('@/lib/axios');
+  return refreshOrExpire();
 }
 
 async function request(path, { method = 'GET', search, body, retried = false } = {}) {

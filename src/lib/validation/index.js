@@ -22,6 +22,8 @@ export {
   passwordField,
   PASSWORD_RULE_MESSAGE,
   isStrongPassword,
+  isCommonPassword,
+  COMMON_PASSWORD_MESSAGE,
   addressField,
   searchField,
   urlField,

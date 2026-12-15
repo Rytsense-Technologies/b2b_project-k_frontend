@@ -13,7 +13,7 @@ import { buildParams, unwrap } from '@/lib/api/superadmin/http';
  *          { id, name, trigger, recipients, channels, mandatory, enabled, effective, editable, locked_reason } ] }] }
  *      No scope = the caller's default (SA platform · CA own college · HOD own department · Faculty / Student personal).
  * PUT  /rules/{event_id}       body { scope, scope_id?, enabled } → updated event row (403 / 409 locked / 422 mandatory).
- * POST /rules/{event_id}/test  (SA, CA, HOD) → the delivery row of a sample message sent to the requester.
+ * POST /rules/{event_id}/test  (SA, CA, HOD, no body) → the delivery row of a sample message sent to the requester.
  */
 export const notificationRulesApi = {
   list: async ({ scope, scopeId } = {}) => {
@@ -27,12 +27,12 @@ export const notificationRulesApi = {
     if (scopeId) body.scope_id = scopeId;
     return unwrap(await api.put(`/notifications/rules/${encodeURIComponent(eventId)}`, body));
   },
-  sendTest: async (eventId, { scope, scopeId } = {}) => {
-    const body = {};
-    if (scope) body.scope = scope;
-    if (scopeId) body.scope_id = scopeId;
-    return unwrap(await api.post(`/notifications/rules/${encodeURIComponent(eventId)}/test`, body));
-  },
+  /**
+   * WIRE-11: the test route takes no scope - it always sends the sample to the signed-in person,
+   * using their own level's settings (app/api/v1/notifications.py send_test_notification).
+   */
+  sendTest: async (eventId) =>
+    unwrap(await api.post(`/notifications/rules/${encodeURIComponent(eventId)}/test`)),
 };
 
 /**

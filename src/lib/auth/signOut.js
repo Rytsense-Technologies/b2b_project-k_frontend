@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import { authApi } from '@/lib/api/auth';
-import { queryClient } from '@/lib/queryClient';
 import { clearQuizDrafts } from '@/lib/student/quizDraft';
+import { clearQuizStateCache } from '@/components/student/quizStates';
 import { clearTokens } from '@/lib/tokens';
 import { clearFacultyScopeCache } from '@/hooks/useFacultyScope';
 import { clearCredentials } from '@/store/slices/authSlice';
@@ -18,8 +18,8 @@ export function clearClientSession(dispatch) {
       window.sessionStorage.removeItem('pk_plan');
     } catch { /* private mode */ }
   }
+  clearQuizStateCache(); // FE-08: the next account in this tab starts with no kept quiz answers
   dispatch(clearCredentials());
-  queryClient.clear();
   // D-34: other tabs reload so they do not keep a signed-in shell after logout.
   try { publishSessionChange('logout', null); } catch { /* ignore */ }
 }

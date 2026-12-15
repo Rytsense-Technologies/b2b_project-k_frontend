@@ -110,10 +110,6 @@ function CreateStudentModal({ open, tenantId, departmentOptions, onClose, onSave
   }, [setValue]);
 
   const onCreate = handleSubmit(async (values) => {
-    if (!tenantId) {
-      toast.error('Your college tenant is missing from this session. Sign in again.');
-      return;
-    }
     setActing(true);
     try {
       await usersApi.createUser({
@@ -126,7 +122,7 @@ function CreateStudentModal({ open, tenantId, departmentOptions, onClose, onSave
         program_id: values.program_id || undefined,
         semester_id: values.semester_id || undefined,
         role: ROLES.STUDENT,
-        tenant_id: tenantId,
+        // FE-21: no tenant_id - the server always uses the college admin's own college.
       });
       toast.success('Student created — activation link sent');
       onSaved();

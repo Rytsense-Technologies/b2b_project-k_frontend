@@ -66,10 +66,19 @@ export default function FacultyDashboardPage() {
         ? `${dept} · view only until your College Admin assigns you subjects`
         : (scope.subjects || []).map((s) => [s.name, s.code].filter(Boolean).join(' · ')).join(', ');
 
+  // DATA-04: from department analytics once loaded.
+  const reviewQueue = a?.review_queue;
   const sideRows = [
     { id: 'videos', count: data?.videos_awaiting, href: '/faculty/videos', label: (n) => n === 1 ? 'video to review' : 'videos to review' },
     { id: 'mcq', count: data?.mcq_to_approve, href: '/faculty/mcq?tab=awaiting', label: (n) => n === 1 ? 'MCQ set to approve' : 'MCQ sets to approve' },
     { id: 'none', count: data?.mcq_not_generated, href: '/faculty/mcq?tab=none', label: (n) => n === 1 ? 'chapter without questions' : 'chapters without questions' },
+    // DATA-04: sent-back chapters (department analytics), not mixed into awaiting HOD.
+    {
+      id: 'changes',
+      count: reviewQueue?.changes_requested || 0,
+      href: '/faculty/videos?tab=changes',
+      label: (n) => n === 1 ? 'chapter sent back for changes' : 'chapters sent back for changes',
+    },
   ];
 
   // Chapter pipeline across the subjects in scope.

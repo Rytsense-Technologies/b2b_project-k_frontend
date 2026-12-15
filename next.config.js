@@ -27,9 +27,10 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // `npm run preview` builds into .next-preview so it never clashes with `npm run dev` (.next).
   distDir: process.env.NEXT_DIST_DIR || '.next',
-  // Dev speed (owner, 26 Oct 2026): StrictMode double-runs every effect in dev, doubling API calls
-  // on each page switch. Production is unaffected either way.
-  reactStrictMode: false,
+  // FE-18: StrictMode back on. In development it mounts every effect twice, which shows a missing
+  // cleanup (an open microphone, a timer still running after leaving a page) at once instead of in
+  // production. Production renders are unaffected. Set REACT_STRICT_MODE=0 for a quick local session.
+  reactStrictMode: process.env.REACT_STRICT_MODE !== '0',
   env: {
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL || (isProd ? PRODUCTION_API_URL : ''),
@@ -43,18 +44,16 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'projectk-media.s3.ap-south-1.amazonaws.com',
       },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '8000',
-      },
-      {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-        port: '8000',
-      },
+      // FE-22: the local API only in development; production serves media from S3 alone.
+      ...(isProd ? [] : [
+        { protocol: 'http', hostname: 'localhost', port: '8000' },
+        { protocol: 'http', hostname: '127.0.0.1', port: '8000' },
+      ]),
     ],
   },
+  // REL-05: quiz generation is one request that can take up to 300 s (nginx allows that too). When this
+  // server proxies the API itself (API_PROXY_TARGET), keep the connection open longer than that.
+  ...(apiProxyTarget ? { experimental: { proxyTimeout: 310_000 } } : {}),
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },

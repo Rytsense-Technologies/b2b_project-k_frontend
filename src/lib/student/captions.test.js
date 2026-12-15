@@ -1,4 +1,4 @@
-﻿// P4_DECP: GET /edu_video/captions/{job_id} serves WebVTT; 404 means no captions (hide the toggle).
+// P4_DECP: GET /edu_video/captions/{job_id} serves WebVTT; 404 means no captions (hide the toggle).
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import { applyCaptionsMode, captionsShowing, probeCaptions, watchCaptions } from './captions';
@@ -14,10 +14,18 @@ describe('captions probe', () => {
 
   it('is unavailable on 404, 401, a non-VTT body or a network error', async () => {
     await expect(probeCaptions('/c', vi.fn().mockResolvedValue(res(404)))).resolves.toBe(false);
-    await expect(probeCaptions('/c', vi.fn().mockResolvedValue(res(401)))).resolves.toBe(false);
+    await expect(probeCaptions('/c', vi.fn().mockResolvedValue(res(401)), async () => false)).resolves.toBe(false);
     await expect(probeCaptions('/c', vi.fn().mockResolvedValue(res(200, 'text/html')))).resolves.toBe(false);
     await expect(probeCaptions('/c', vi.fn().mockRejectedValue(new Error('offline')))).resolves.toBe(false);
     await expect(probeCaptions('', vi.fn())).resolves.toBe(false);
+  });
+
+  it('FE-13: refreshes the session once on 401 and asks again', async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(res(401)).mockResolvedValueOnce(res(200));
+    const refresh = vi.fn().mockResolvedValue(true);
+    await expect(probeCaptions('/c', fetchImpl, refresh)).resolves.toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it('shows or hides the captions text track', () => {

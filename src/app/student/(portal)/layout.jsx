@@ -11,6 +11,8 @@ import { useHydrateProfile } from '@/hooks/useHydrateProfile';
 import { MobileNavButton, MobileNavScrim, mobileNavShellClass, useMobileNav } from '@/components/shared/MobileNav';
 import { PAGE_META } from '@/lib/student/pageMeta';
 import StudentSidebar from '@/components/student/StudentSidebar';
+// Portal sheets first, student sheets after them (same order as when the root layout loaded them).
+import '@/styles/portalStyles';
 import '@/styles/student-portal.css';
 import '@/styles/student-b2c.css';
 import { usePortalDocumentTitle } from '@/hooks/usePortalDocumentTitle';
@@ -28,7 +30,7 @@ export default function StudentLayout({ children }) {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const sidebarOpen = useAppSelector(selectSidebarOpen);
-  useHydrateProfile();
+  useHydrateProfile({ always: true }); // FE-06: the server's role decides the portal
   const { navOpen, openNav, closeNav } = useMobileNav();
 
   useEffect(() => {

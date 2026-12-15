@@ -10,8 +10,10 @@ import { useRetryAfter } from '@/hooks/useRetryAfter';
 import {
   mcqApi, mcqErrorMessage, mcqGenerateErrorMessage, mcqSetState, optionEntries,
   questionTypeLabel, waitForMcqGeneration,
-  isApproveVersionConflict, isLiveSetConfirmError, mcqAttemptCount, mcqAttemptWarning,
+  isApproveVersionConflict, isLiveSetConfirmError, isSelfApproveForbidden,
+  isMcqGenerateTimeout, mcqAttemptCount, mcqAttemptWarning,
 } from '@/lib/api/mcq';
+import { useAuth } from '@/hooks/useAuth';
 
 const MAX_QUESTIONS = 100;
 const MIN_QUESTIONS = 3;
@@ -110,6 +112,7 @@ export default function McqDocumentReview({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [liveConfirm, setLiveConfirm] = useState(null);
   const generateRetry = useRetryAfter();
+  const { user, role } = useAuth();
   const stateCb = useRef(onStateChange);
   stateCb.current = onStateChange;
   const knownEmptyRef = useRef(knownEmpty);
@@ -119,6 +122,14 @@ export default function McqDocumentReview({
     setDoc(next);
     stateCb.current?.(jobId, mcqSetState(next));
   }, [jobId]);
+
+  /** Prefer the server detail, then reload the set so Approve uses the fresh set_version. */
+  const reloadAfterConflict = useCallback(async () => {
+    try {
+      const fresh = await mcqApi.getOrNull(jobId);
+      if (fresh) applyDoc(fresh);
+    } catch { /* keep the open copy */ }
+  }, [applyDoc, jobId]);
 
   const load = useCallback(async () => {
     if (!jobId) return;
@@ -159,18 +170,36 @@ export default function McqDocumentReview({
       applyDoc(data);
       toast.success('Approved. Students can take this assessment once they finish the lecture.');
     } catch (err) {
-      if (isApproveVersionConflict(err)) {
+      if (isSelfApproveForbidden(err)) {
+        // SEC-07: keep unapproved; show the server's generated/edited message.
+        toast.error(mcqErrorMessage(err, 'Someone else must approve this question set.'));
+      } else if (isApproveVersionConflict(err)) {
         toast.error(mcqErrorMessage(err, 'This question set changed since you reviewed it. Check it again, then approve.'));
-        try {
-          const fresh = await mcqApi.getOrNull(jobId);
-          if (fresh) applyDoc(fresh);
-        } catch { /* keep the open copy */ }
+        await reloadAfterConflict();
       } else {
         toast.error(mcqErrorMessage(err, 'Could not approve this question set.'));
       }
     } finally {
       setApproving(false);
     }
+  };
+
+  /** REL-05: after a dropped/long generate, poll until ready — never POST generate again. */
+  const recoverGeneration = async (loadingMessage) => {
+    const waitId = toast.loading(loadingMessage);
+    const ready = await waitForMcqGeneration(jobId);
+    toast.dismiss(waitId);
+    if (ready?.status === 'ready') {
+      applyDoc(ready);
+      setError('');
+      toast.success('MCQs are ready for review.');
+      return;
+    }
+    if (ready?.status === 'failed') {
+      toast.error(ready.error || 'MCQ generation failed.');
+      return;
+    }
+    toast('Still generating — refresh this page in a few minutes.');
   };
 
   const handleGenerate = async () => {
@@ -187,20 +216,14 @@ export default function McqDocumentReview({
           : 'MCQs generated. Approve them to open the assessment.',
       );
     } catch (err) {
-      if (err?.response?.status === 409) {
-        const waitId = toast.loading(mcqGenerateErrorMessage(err));
-        const ready = await waitForMcqGeneration(jobId);
-        toast.dismiss(waitId);
-        if (ready?.status === 'ready') {
-          applyDoc(ready);
-          setError('');
-          toast.success('MCQs are ready for review.');
-        } else if (ready?.status === 'failed') {
-          toast.error(ready.error || 'MCQ generation failed.');
-        } else {
-          toast('Still generating — refresh this page in a few minutes.');
-        }
+      if (err?.response?.status === 409 || isMcqGenerateTimeout(err)) {
+        await recoverGeneration(
+          isMcqGenerateTimeout(err)
+            ? 'The connection dropped — checking whether generation finished…'
+            : mcqGenerateErrorMessage(err),
+        );
       } else {
+        // 503 (service or AI provider down) included: show the detail and hold Generate for Retry-After.
         generateRetry.arm(err);
         toast.error(mcqGenerateErrorMessage(err));
       }
@@ -227,6 +250,11 @@ export default function McqDocumentReview({
         setDeleteTarget(null);
         setEditor(null);
         setLiveConfirm({ request });
+        return;
+      }
+      if (isApproveVersionConflict(err)) {
+        toast.error(mcqErrorMessage(err, 'This question set changed since you opened it. Reloading…'));
+        await reloadAfterConflict();
         return;
       }
       toast.error(mcqErrorMessage(err, 'Could not update this question.'));
@@ -258,7 +286,7 @@ export default function McqDocumentReview({
           <div>
             <b>No MCQs for this chapter yet</b>
             Generate a quiz from the same uploaded material used for the video lecture.
-            Generation can take up to about a minute.
+            Generation can take a few minutes.
             {canGenerate ? (
               <div className="fa-note-action">
                 <button type="button" className="sd-btn sd-btn--amber sd-btn--sm" onClick={handleGenerate} disabled={generating || generateRetry.disabled}>
@@ -302,6 +330,13 @@ export default function McqDocumentReview({
   const attemptLine = attemptNote ? <><br /><b className="fa-attempt-note">{attemptNote}</b></> : null;
   const canWrite = canGenerate && doc?.status === 'ready';
   const canAdd = canWrite && questions.length < MAX_QUESTIONS;
+  // SEC-07: warn before Approve when this account edited a question (deletes are only caught by the 403).
+  const selfUserId = user?.id != null ? String(user.id) : '';
+  const editedBySelf = Boolean(
+    role !== 'superadmin' // a Super Admin is exempt from the rule
+    && selfUserId
+    && questions.some((q) => q?.edited_by_user_id != null && String(q.edited_by_user_id) === selfUserId),
+  );
 
   return (
     <div className="fa-mcq mcq-review animate-fade-in">
@@ -358,6 +393,12 @@ export default function McqDocumentReview({
           {approved
             ? 'Students take this assessment after watching the full lecture of a published chapter. Editing or regenerating takes the set offline until you approve it again.'
             : 'Correct answers are marked. Check every question, edit or regenerate if needed, then approve — students cannot see the assessment until you do.'}
+          {!approved && editedBySelf ? (
+            <>
+              <br />
+              <b className="fa-attempt-note">You edited questions in this set. Someone else must approve it.</b>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -392,10 +433,11 @@ export default function McqDocumentReview({
         saving={saving}
         onClose={() => { if (!saving) setEditor(null); }}
         onSave={(body) => {
+          const ver = doc?.set_version;
           if (editor?.mode === 'edit' && editor.question?.id) {
-            runWrite((unapprove) => mcqApi.patchQuestion(jobId, editor.question.id, body, { unapprove }));
+            runWrite((unapprove) => mcqApi.patchQuestion(jobId, editor.question.id, body, { unapprove, setVersion: ver }));
           } else {
-            runWrite((unapprove) => mcqApi.addQuestion(jobId, body, { unapprove }));
+            runWrite((unapprove) => mcqApi.addQuestion(jobId, body, { unapprove, setVersion: ver }));
           }
         }}
       />
@@ -414,7 +456,7 @@ export default function McqDocumentReview({
                 type="button"
                 className="sd-btn sd-btn--danger"
                 disabled={saving}
-                onClick={() => runWrite((unapprove) => mcqApi.deleteQuestion(jobId, deleteTarget.id, { unapprove }))}
+                onClick={() => runWrite((unapprove) => mcqApi.deleteQuestion(jobId, deleteTarget.id, { unapprove, setVersion: doc?.set_version }))}
               >
                 {saving ? 'Removing…' : 'Remove question'}
               </button>
