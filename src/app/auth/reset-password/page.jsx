@@ -12,6 +12,7 @@ import { resetPasswordSchema, FIELD_RULES } from '@/lib/validation';
 import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import ClientOnly from '@/components/shared/ClientOnly';
+import { useOneTimeToken } from '@/lib/auth/oneTimeToken';
 
 export default function ResetPasswordPage() {
   return (
@@ -26,7 +27,7 @@ export default function ResetPasswordPage() {
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
+  const token = useOneTimeToken(() => searchParams.get('token') || ''); // FE-11
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 

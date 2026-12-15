@@ -8,6 +8,7 @@ import RefreshingVideo from '@/components/shared/RefreshingVideo';
 import TopicMarkers from '@/components/shared/TopicMarkers';
 import { CaptionsButton, CaptionsTrack, CaptionsTranscript, CaptionWords, useCaptions } from '@/components/shared/VideoCaptions';
 import { eduVideoApi } from '@/lib/api/admin/eduVideo';
+import '@/styles/portalStyles';
 
 /**
  * "Open in a new tab" target for a chapter video. The tab used to open the presigned S3 file itself,

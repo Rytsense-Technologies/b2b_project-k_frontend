@@ -6,6 +6,7 @@ import QuirriModal from '@/components/superadmin/QuirriModal';
 import { ConfirmNote, Icon, Panel, countLabel } from '@/components/shared/module-ui';
 import { usersApi } from '@/lib/api/superadmin/users';
 import { apiErrorMessage, unwrap } from '@/lib/api/superadmin/http';
+import { csvCell, saveBlob } from '@/lib/fileDownload';
 
 export const MAX_IMPORT_ROWS = 100;
 const MAX_FILE_BYTES = 512 * 1024;
@@ -94,23 +95,9 @@ export function rowsFromCsv(text) {
   return { rows, error: null };
 }
 
-function csvCell(v) {
-  let s = String(v ?? '');
-  // A cell Excel would run as a formula is kept as text. "+91 ..." and "-" followed by a digit are plain values.
-  if (/^([=@\t\r]|[+-](?!\d))/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 function downloadCsv(name, lines) {
-  const blob = new Blob([`﻿${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const blob = new Blob([`\uFEFF${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' });
+  saveBlob(blob, name);
 }
 
 /**

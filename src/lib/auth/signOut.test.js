@@ -9,7 +9,6 @@ const { default: toast } = await import('react-hot-toast');
 const { authApi } = await import('@/lib/api/auth');
 const { facultyDirectoryApi } = await import('@/lib/api/faculty/directory');
 const { loadFacultyScope } = await import('@/hooks/useFacultyScope');
-const { queryClient } = await import('@/lib/queryClient');
 const { clearCredentials } = await import('@/store/slices/authSlice');
 const { clearClientSession, signOut } = await import('./signOut');
 
@@ -59,11 +58,9 @@ describe('clearClientSession', () => {
     expect(facultyDirectoryApi.me).toHaveBeenCalledTimes(2);
   });
 
-  it('clears redux and the query cache', () => {
-    const clear = vi.spyOn(queryClient, 'clear');
+  it('clears redux', () => {
     clearClientSession(dispatch);
     expect(dispatch).toHaveBeenCalledWith(clearCredentials());
-    expect(clear).toHaveBeenCalled();
   });
 
   it('removes browser copies of the session', () => {

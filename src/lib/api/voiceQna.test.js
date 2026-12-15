@@ -1,8 +1,19 @@
 // AUTH-010: the tutor uses the signed-in session only. A token left in this browser never answers.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/axios', () => ({ refreshSession: vi.fn() }));
 vi.mock('@/lib/sessionExpiry', () => ({ handleSessionExpired: vi.fn() }));
+// The real refresh rule (only a 401/403 refusal signs out) over a mocked refresh call.
+vi.mock('@/lib/axios', async () => {
+  const { handleSessionExpired: expire } = await import('@/lib/sessionExpiry');
+  const { isRefreshRefused } = await import('@/lib/auth/refreshOutcome');
+  const refreshSession = vi.fn();
+  const refreshOrExpire = async () => {
+    try { await refreshSession(); return true; } catch (e) { if (isRefreshRefused(e)) expire(); return false; }
+  };
+  return { refreshSession, refreshOrExpire };
+});
+
+const refused = () => Object.assign(new Error('expired'), { response: { status: 401, data: {} } });
 
 const { refreshSession } = await import('@/lib/axios');
 const { handleSessionExpired } = await import('@/lib/sessionExpiry');
@@ -47,7 +58,7 @@ describe('voice tutor auth', () => {
   it('sends the user to login when the refresh fails, without trying the old token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(reply(401, {}));
     vi.stubGlobal('fetch', fetchMock);
-    vi.mocked(refreshSession).mockRejectedValue(new Error('expired'));
+    vi.mocked(refreshSession).mockRejectedValue(refused());
 
     await expect(voiceQnaApi.remove('c1')).rejects.toMatchObject({ status: 401 });
 
@@ -146,5 +157,16 @@ describe('titleIfNotAQuestion (D-76)', () => {
     expect(titleIfNotAQuestion('கம்பைலர் என்றால் என்ன...', [{ question: 'கம்பைலர் என்றால் என்ன?' }])).toBe('');
     expect(titleIfNotAQuestion('', turns)).toBe('');
     expect(titleIfNotAQuestion('Anything', [])).toBe('Anything');
+  });
+});
+
+describe('WIRE-10: 422 answers say what is wrong', () => {
+  it('uses the server sentence or the first validation message', async () => {
+    const { voiceQnaErrorMessage } = await import('./voiceQna');
+    expect(voiceQnaErrorMessage(422, { detail: 'Name is too long.' })).toBe('Name is too long.');
+    expect(voiceQnaErrorMessage(422, { detail: [{ msg: 'Value error, String should have at most 200 characters' }] }))
+      .toBe('String should have at most 200 characters');
+    expect(voiceQnaErrorMessage(422, {})).toBe('Check what you entered and try again.');
+    expect(voiceQnaErrorMessage(422, {})).not.toMatch(/Choose a chapter/);
   });
 });

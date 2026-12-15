@@ -19,6 +19,7 @@ import { clearTokens } from '@/lib/tokens';
 import ClientOnly from '@/components/shared/ClientOnly';
 import SwitchAccountDialog from '@/components/shared/SwitchAccountDialog';
 import { otherSignedInAccount } from '@/lib/auth/signedInAccount';
+import { takeLoginNotice } from '@/lib/sessionExpiry';
 
 const MAX_ATTEMPTS = 3;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -99,6 +100,9 @@ function LoginForm() {
 
   useEffect(() => {
     document.title = 'Sign in · Quirri';
+    // WIRE-09: an open session ended because the college was switched off - say why.
+    const notice = takeLoginNotice();
+    if (notice) toast.error(notice, { id: 'login-notice', duration: 8000 });
   }, []);
 
   useEffect(() => {
@@ -226,9 +230,9 @@ function LoginForm() {
                   <path d="M8 10V7a4 4 0 0 1 8 0v3" />
                 </svg>
                 <div>
-                  <b>Account temporarily locked</b>
-                  Too many failed attempts. Try again in {lockoutMinutes} minute{lockoutMinutes === 1 ? '' : 's'},
-                  or reset your password to regain access now.
+                  <b>Too many failed attempts</b>
+                  Wait {lockoutMinutes} minute{lockoutMinutes === 1 ? '' : 's'} before trying again,
+                  or reset your password if you have forgotten it.
                 </div>
               </div>
               <button

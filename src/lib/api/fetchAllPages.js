@@ -1,4 +1,5 @@
 import { asList } from '@/lib/api/superadmin/http';
+import { reportListCap } from '@/lib/api/listCap';
 
 /** The API caps page_size at 100. */
 const PAGE_SIZE = 100;
@@ -19,5 +20,7 @@ export async function fetchAllPages(fetchPage, { maxPages = MAX_PAGES } = {}) {
     );
     rest.forEach((res) => items.push(...asList(res, [])));
   }
-  return { ...(Array.isArray(first) ? {} : first), items, total };
+  // FE-20: more rows than the page limit allows - the caller gets `truncated`, the user a notice.
+  const truncated = reportListCap(items.length, total);
+  return { ...(Array.isArray(first) ? {} : first), items, total, truncated };
 }

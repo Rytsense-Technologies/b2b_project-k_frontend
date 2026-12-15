@@ -1,5 +1,7 @@
 import api from '@/lib/axios';
 import { friendlyValidationMessage, readableValidationParts } from '@/lib/api/errors';
+import { requestBlob } from '@/lib/api/blobError';
+import { csvCell, saveBlob } from '@/lib/fileDownload';
 
 export { applyApiFieldErrors, friendlyValidationMessage } from '@/lib/api/errors';
 
@@ -19,35 +21,23 @@ export function buildParams(obj = {}) {
 }
 
 export async function downloadBlob(request, fallbackName) {
-  const res = await request();
+  // WIRE-05: an error body arrives as a Blob too; make its { detail } readable for the toast.
+  const res = await requestBlob(request);
   const blob = new Blob([res.data]);
   const disposition = res.headers?.['content-disposition'] || '';
   const match = disposition.match(/filename="?([^"]+)"?/i);
   const filename = match?.[1] || fallbackName;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(blob, filename);
 }
 
+/** Rows to a CSV file. Cells that would run as spreadsheet formulas are kept as text (FE-14). */
 export function downloadCsv(filename, rows, columns) {
-  const header = columns.map((c) => c.label).join(',');
+  const header = columns.map((c) => csvCell(c.label)).join(',');
   const body = rows
-    .map((row) =>
-      columns
-        .map((c) => `"${String(row[c.key] ?? '').replace(/"/g, '""')}"`)
-        .join(','),
-    )
-    .join('\n');
-  const blob = new Blob([`${header}\n${body}`], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+    .map((row) => columns.map((c) => csvCell(row[c.key])).join(','))
+    .join('\r\n');
+  const blob = new Blob([`\uFEFF${header}\r\n${body}`], { type: 'text/csv;charset=utf-8;' });
+  saveBlob(blob, filename);
 }
 
 /**

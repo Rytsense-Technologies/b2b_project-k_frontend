@@ -15,6 +15,7 @@ import { getPostLoginPath } from '@/lib/auth/rbac';
 import ClientOnly from '@/components/shared/ClientOnly';
 import SwitchAccountDialog from '@/components/shared/SwitchAccountDialog';
 import { signedInEmail } from '@/lib/auth/signedInAccount';
+import { useOneTimeToken } from '@/lib/auth/oneTimeToken';
 
 /**
  * Account activation (invite e-mail → {FRONTEND_URL}/activate?token=…).
@@ -62,7 +63,7 @@ export default function ActivatePage() {
 
 function ActivateForm() {
   const searchParams = useSearchParams();
-  const token = readActivationToken(searchParams);
+  const token = useOneTimeToken(() => readActivationToken(searchParams)); // FE-11
   const [loading, setLoading] = useState(false);
   // D-33: activating signs in, so ask before another signed-in account is replaced.
   const [pending, setPending] = useState(null);

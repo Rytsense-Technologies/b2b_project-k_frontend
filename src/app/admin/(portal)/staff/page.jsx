@@ -139,10 +139,6 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
   useEffect(() => { setValue('replace_hod', false); }, [deptValue, isHod, setValue]);
 
   const onCreate = handleSubmit(async (values) => {
-    if (!tenantId) {
-      toast.error('Your college tenant is missing from this session. Sign in again.');
-      return;
-    }
     if (pickedDept?.hodName && !values.replace_hod) {
       setError('department_id', { type: 'head', message: `${pickedDept.hodName} already heads this department. Tick the box to replace them, or choose another department.` });
       return;
@@ -157,7 +153,7 @@ function CreateFacultyModal({ open, tenantId, departmentOptions, onClose, onSave
         assigned_years: values.assigned_years || undefined,
         assigned_semesters: values.assigned_semesters || undefined,
         role: values.role || ROLES.FACULTY,
-        tenant_id: tenantId,
+        // FE-21: no tenant_id - the server always uses the college admin's own college.
       });
       toast.success(
         values.role === ROLES.HOD

@@ -1,11 +1,20 @@
 /**
  * Lecture captions (GET /edu_video/captions/{job_id}, WebVTT). A 404 means the video has no
  * captions yet, so the player hides its captions toggle instead of offering an empty track.
+ * FE-13: a 401 means the 30-minute access cookie ran out - refresh the session once and ask again.
  */
-export async function probeCaptions(url, fetchImpl = globalThis.fetch) {
+async function refreshForMedia() {
+  const { refreshOrExpire } = await import('@/lib/axios');
+  return refreshOrExpire();
+}
+
+export async function probeCaptions(url, fetchImpl = globalThis.fetch, refresh = refreshForMedia) {
   if (!url || typeof fetchImpl !== 'function') return false;
   try {
-    const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
+    let res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
+    if (res?.status === 401 && typeof refresh === 'function' && await refresh()) {
+      res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
+    }
     if (!res?.ok) return false;
     const type = String(res.headers?.get?.('content-type') || '').toLowerCase();
     return type.includes('text/vtt');

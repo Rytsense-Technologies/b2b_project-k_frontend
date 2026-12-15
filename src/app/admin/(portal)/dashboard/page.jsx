@@ -30,6 +30,8 @@ const STAGE = {
   awaiting_you: { label: 'Review plan', cls: 'sp-pill--low' },
   ready_to_send: { label: 'Send to HOD', cls: 'sp-pill--teal' },
   awaiting_hod: { label: 'With HOD', cls: 'sp-pill--off' },
+  // DATA-04: sent-back chapters are their own stage (not "With HOD").
+  changes_requested: { label: 'Changes requested', cls: 'sp-pill--low' },
 };
 
 /** Same precision as Analytics and Reports: one decimal at most ("20.9%"). */
@@ -153,6 +155,12 @@ function AdminDashboardView() {
   const attention = [
     { id: 'review', count: queue?.awaiting_you || 0, href: '/admin/content', label: (n) => `chapter plan${n === 1 ? '' : 's'} waiting for your review` },
     { id: 'send', count: queue?.ready_to_send || 0, href: '/admin/content', label: (n) => `chapter${n === 1 ? '' : 's'} ready to send to the HOD` },
+    {
+      id: 'changes',
+      count: queue?.changes_requested || 0,
+      href: '/admin/content?tab=changes',
+      label: (n) => `chapter${n === 1 ? '' : 's'} sent back for changes`,
+    },
     { id: 'hod', count: noHod || 0, href: '/admin/structure/departments?hod=without', label: (n) => `department${n === 1 ? '' : 's'} without an HOD` },
     { id: 'pending', count: totals?.pending_students || 0, href: '/admin/students?tab=pending', label: (n) => `student invite${n === 1 ? '' : 's'} not yet activated` },
     { id: 'risk', count: atRisk.length, href: `/admin/analytics?tab=students&risk=1&${rangeQs}`, label: (n) => `student${n === 1 ? '' : 's'} who may need help` },
@@ -247,7 +255,14 @@ function AdminDashboardView() {
         <Panel
           title="Content review queue"
           sub={queue
-            ? `${countLabel(queue.awaiting_you)} waiting for you · ${countLabel(queue.awaiting_hod)} with the HOD · ${countLabel(queue.ready_to_send)} ready to send`
+            ? [
+              `${countLabel(queue.awaiting_you)} waiting for you`,
+              `${countLabel(queue.awaiting_hod)} with the HOD`,
+              `${countLabel(queue.ready_to_send)} ready to send`,
+              Number(queue.changes_requested) > 0
+                ? `${countLabel(queue.changes_requested)} sent back for changes`
+                : null,
+            ].filter(Boolean).join(' · ')
             : null}
         >
           {queue?.items?.length ? (

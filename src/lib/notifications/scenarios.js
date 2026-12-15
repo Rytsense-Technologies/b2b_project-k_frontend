@@ -153,6 +153,12 @@ function portalKey(portal) {
 
 const MCQ_EVENTS = new Set(['mcq_ready_for_review', 'assessment_available']);
 
+/**
+ * WIRE-14: account-security alerts always open the person's own Settings › Security tab.
+ * The server's `link` for these is portal-less ("/settings?tab=security"), so it must not decide.
+ */
+const SECURITY_EVENTS = new Set(['password_changed', 'password_reset', 'verification_code']);
+
 /** Relative product paths only — never an open redirect from `link`. */
 export function safeInboxLink(link) {
   const path = String(link || '').trim();
@@ -169,6 +175,7 @@ export function inboxItemHref(row, portal) {
   const key = portalKey(portal);
   const event = row?.event;
   const jobId = row?.resource_id;
+  if (SECURITY_EVENTS.has(event)) return alertHref(event, key) || inboxHref(key);
   if ((row?.resource_type === 'edu_video_job' || !row?.resource_type) && jobId) {
     const q = encodeURIComponent(jobId);
     if (key === 'student') {

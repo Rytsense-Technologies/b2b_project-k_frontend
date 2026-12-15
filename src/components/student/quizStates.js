@@ -25,6 +25,34 @@ function shared(key, request) {
   return inFlight.get(key);
 }
 
+/**
+ * FE-08: a chapter's availability answer is kept for a short while, so moving between the student
+ * pages does not ask again for every watched chapter. Scores never come from here (my-attempts is
+ * always fresh); only "open" and "not published yet" are kept, "watch required" is always re-asked.
+ */
+export const QUIZ_STATE_TTL_MS = 90 * 1000;
+const CACHEABLE = new Set(['open', 'unavailable']);
+const cache = new Map(); // job_id -> { at, value }
+
+export function clearQuizStateCache() {
+  cache.clear();
+}
+
+function cachedStatus(jobId, now = Date.now()) {
+  const hit = cache.get(jobId);
+  if (hit && now - hit.at < QUIZ_STATE_TTL_MS) return hit.value;
+  if (hit) cache.delete(jobId);
+  return null;
+}
+
+async function availability(jobId) {
+  const hit = cachedStatus(jobId);
+  if (hit) return hit;
+  const value = await shared(`job:${jobId}`, () => quizStatus(jobId));
+  if (CACHEABLE.has(value?.state) && !value.failed) cache.set(jobId, { at: Date.now(), value });
+  return value;
+}
+
 export async function loadQuizStates(chapters) {
   const list = (chapters || []).filter((j) => j?.job_id);
   const map = new Map();
@@ -52,7 +80,7 @@ export async function loadQuizStates(chapters) {
 
   // Availability lookups: attempts unavailable → every chapter; otherwise watched chapters without an attempt.
   const pending = list.filter((j) => !map.has(String(j.job_id)) && (attempts === null || watched(j)));
-  const states = await Promise.all(pending.map((j) => shared(`job:${j.job_id}`, () => quizStatus(j.job_id))));
+  const states = await Promise.all(pending.map((j) => availability(String(j.job_id))));
   pending.forEach((j, i) => map.set(String(j.job_id), states[i]));
   return map;
 }

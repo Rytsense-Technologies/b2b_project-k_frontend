@@ -155,13 +155,6 @@ export const usersApi = {
   bulkImportStudents: (rows, { dryRun = true } = {}) =>
     api.post('/users/bulk-import', { rows, dry_run: dryRun }),
 
-  downloadCSVTemplate: async () => {
-    const res = await api.get('/users/csv-template', { responseType: 'blob' });
-    const url = URL.createObjectURL(new Blob([res.data]));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'users_template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  },
+  // WIRE-13: no /users/csv-template route exists; the bulk-import template is built in the browser
+  // (StudentBulkImport), so there is no download wrapper here.
 };

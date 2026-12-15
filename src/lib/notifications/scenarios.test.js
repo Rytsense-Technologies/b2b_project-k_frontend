@@ -37,6 +37,18 @@ const WANT = {
 };
 
 describe('inboxItemHref', () => {
+  it('WIRE-14: a password-changed alert opens Settings › Security in every portal', () => {
+    // Row shape the backend writes (app/services/notification_events.py _password_changed).
+    const row = { event: 'password_changed', resource_type: 'account', resource_id: 'u-1', link: '/settings?tab=security' };
+    expect(inboxItemHref(row, 'superadmin')).toBe('/superadmin/settings?tab=security');
+    expect(inboxItemHref(row, 'college_admin')).toBe('/admin/settings?tab=security');
+    expect(inboxItemHref(row, 'faculty')).toBe('/faculty/settings?tab=security');
+    expect(inboxItemHref(row, 'student')).toBe('/student/settings?tab=security');
+    // Even an older row with no type, or a link to the inbox, still goes to Security.
+    expect(inboxItemHref({ event: 'password_changed', resource_id: 'u-1', link: '/student/notifications' }, 'student'))
+      .toBe('/student/settings?tab=security');
+  });
+
   Object.entries(WANT).forEach(([portal, table]) => {
     IN_APP_EVENTS.forEach((event) => {
       it(`${portal} ${event} with a job`, () => {

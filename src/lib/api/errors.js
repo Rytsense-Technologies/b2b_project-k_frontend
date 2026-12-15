@@ -1,3 +1,5 @@
+import { isInstitutionDisabled } from '@/lib/auth/refreshOutcome';
+
 /**
  * Strip Pydantic/FastAPI prefixes and map known codes to calm Quirri copy (D-14).
  */
@@ -147,17 +149,23 @@ export function applyApiFieldErrors(err, setError, {
   return applied;
 }
 
+const AXIOS_TEXT = /^(Request failed with status code \d+|Network Error|timeout of \d+ms exceeded|Request aborted|canceled)$/i;
+
 /**
  * Turn FastAPI / axios errors into calm, user-facing copy.
  */
 export function getApiErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
   if (!err) return fallback;
 
-  const detail = err.response?.data?.detail ?? err.response?.data?.message ?? err.message;
+  // FE-16: axios' own text ("Request failed with status code 500", "Network Error", "timeout of …")
+  // is for developers. Only a message the server wrote, or one our code wrote, reaches the user.
+  const ownMessage = err.response || AXIOS_TEXT.test(String(err.message || '')) ? undefined : err.message;
+  const detail = err.response?.data?.detail ?? err.response?.data?.message ?? ownMessage;
   if (!detail) return fallback;
 
   if (typeof detail === 'string') {
-    if (detail === 'Not Found') return fallback;
+    if (detail === 'Not Found' || AXIOS_TEXT.test(detail)) return fallback;
+    if (/^\s*<(!doctype|html)/i.test(detail)) return fallback;
     return friendlyValidationMessage(detail) || detail;
   }
 
@@ -173,8 +181,45 @@ export function getApiErrorMessage(err, fallback = 'Something went wrong. Please
   return fallback;
 }
 
-/** Only credential failures should feed the client-side lockout counter. */
+/**
+ * Only a wrong email or password feeds the client-side attempt counter (FE-17, WIRE-09):
+ * 403 (deactivated college / account) and "college access switched off" are not wrong passwords.
+ */
 export function isCredentialFailure(err) {
   const status = err?.response?.status ?? err?.status;
-  return status === 401 || status === 403;
+  const detail = err?.response?.data?.detail ?? err?.data?.detail;
+  return status === 401 && !isInstitutionDisabled(detail);
+}
+
+const STATUS_FALLBACK = {
+  400: 'That request could not be completed. Check the details and try again.',
+  403: 'You don’t have permission to do this.',
+  404: 'We couldn’t find that. It may have been removed.',
+  408: 'The server took too long to answer. Please try again.',
+  413: 'That file or request is too large.',
+  429: 'Too many requests. Please wait a moment and try again.',
+};
+
+/**
+ * FE-16: pages often show `error.message` straight from a failed request. For an HTTP error that is
+ * axios' own "Request failed with status code 500", so the API clients replace it with the server's
+ * sentence or a plain one for the status. The response, status and detail stay on the error.
+ */
+export const CONNECTION_MESSAGE = 'Can’t connect right now. Check your internet connection and try again.';
+
+export function withReadableMessage(err) {
+  if (!err || typeof err.message !== 'string' || !AXIOS_TEXT.test(err.message)) return err;
+  if (!err.response) {
+    // No answer at all (network down, timeout). A cancelled request keeps its own message.
+    if (err.code === 'ERR_CANCELED' || /^canceled$/i.test(err.message)) return err;
+    try { err.message = CONNECTION_MESSAGE; } catch { /* read-only */ }
+    return err;
+  }
+  const status = err.response.status;
+  const fallback = STATUS_FALLBACK[status]
+    || (status >= 500 ? 'Something went wrong on our side. Please try again in a moment.' : 'Something went wrong. Please try again.');
+  try {
+    err.message = getApiErrorMessage(err, fallback);
+  } catch { /* read-only message: leave it */ }
+  return err;
 }
