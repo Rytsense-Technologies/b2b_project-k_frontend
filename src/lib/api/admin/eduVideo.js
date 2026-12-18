@@ -424,7 +424,8 @@ export const eduVideoApi = {
    * POST /edu_video/jobs/{job_id}/unpublish — takes a published chapter away from students (video, quiz and
    * tutor follow it). It returns to the review queue, still sent to HOD & Faculty, so it can be published
    * again or deleted. HOD, Faculty, College Admin and Super Admin, same scope as publish.
-   * 409 when it is not published (or changed meanwhile). Returns { job_id, published: false }.
+   * 409 when it is not published (or changed meanwhile). Returns { job_id, published: false, old_links_revoked }
+   * (SEC-14: false when storage could not revoke the links already handed out; they then expire within 15 minutes).
    */
   unpublish(jobId) {
     const origin = getEduVideoOrigin();

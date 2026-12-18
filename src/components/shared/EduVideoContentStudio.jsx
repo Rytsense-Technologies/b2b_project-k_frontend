@@ -34,7 +34,7 @@ import { academicsApi } from '@/lib/api/superadmin/academics';
 import ChapterLinkModal from '@/components/shared/ChapterLinkModal';
 import ReviewHistoryModal from '@/components/shared/ReviewHistoryModal';
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
-import { UNPUBLISHED, deleteErrorMessage, unpublishErrorMessage } from '@/lib/admin/publish';
+import { deleteErrorMessage, unpublishErrorMessage, unpublishedMessage } from '@/lib/admin/publish';
 import {
   eduVideoApi,
   JOB_STATUS,
@@ -702,8 +702,8 @@ function ContentStudio({ platformScope = false }) {
     const jobId = job.job_id;
     setUnpublishingId(jobId);
     try {
-      await eduVideoApi.unpublish(jobId);
-      toast.success(UNPUBLISHED);
+      const res = await eduVideoApi.unpublish(jobId);
+      toast.success(unpublishedMessage(res));
       setConfirmUnpublish(null);
       await reloadJobs();
     } catch (err) {
