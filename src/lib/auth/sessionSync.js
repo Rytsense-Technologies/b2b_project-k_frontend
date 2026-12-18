@@ -11,6 +11,9 @@
  *     it (409) when the cookie belongs to someone else, so no late click can write as them.
  */
 
+/** Same key as SHARED_LOGIN_NOTICE_KEY in src/lib/sessionExpiry.js (kept here to avoid an import cycle). */
+const SHARED_LOGIN_NOTICE_KEY = 'pk_login_notice_shared';
+
 export const SESSION_SYNC_KEY = 'pk_auth_epoch';
 export const SESSION_SYNC_CHANNEL = 'quirri-auth';
 export const SESSION_NOTICE_KEY = 'pk_session_notice';
@@ -100,6 +103,8 @@ export function publishSessionChange(reason = 'login', userId = null) {
   };
   try {
     window.localStorage.setItem(SESSION_SYNC_KEY, JSON.stringify(payload));
+    // A new sign-in: the reason the last session ended (SEC-13 / WIRE-09) no longer applies.
+    if (reason === 'login') window.localStorage.removeItem(SHARED_LOGIN_NOTICE_KEY);
   } catch { /* private mode */ }
   try {
     const ch = new BroadcastChannel(SESSION_SYNC_CHANNEL);

@@ -26,7 +26,7 @@ import { QuirriSelect } from '@/components/superadmin/quirri-ui';
 import { useFacultyScope } from '@/hooks/useFacultyScope';
 import { useTabParam, useUrlState } from '@/hooks/useUrlState';
 import { eduVideoApi, JOB_STATUS, computeJobProgress, renderTimeNote, summarizeEduVideoError } from '@/lib/api/admin/eduVideo';
-import { UNPUBLISHED, publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishErrorMessage } from '@/lib/admin/publish';
+import { publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishErrorMessage, unpublishedMessage } from '@/lib/admin/publish';
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useJobPoll, patchJobPayload, isJobStalled } from '@/hooks/useJobPoll';
@@ -241,8 +241,8 @@ export default function FacultyVideosPage() {
     setUnpublishingId(job.job_id);
     try {
       // POST /jobs/{id}/unpublish — students lose the chapter; it returns to To review.
-      await eduVideoApi.unpublish(job.job_id);
-      toast.success(UNPUBLISHED);
+      const res = await eduVideoApi.unpublish(job.job_id);
+      toast.success(unpublishedMessage(res));
       setUnpublishJob(null);
       await reloadAll();
     } catch (err) {

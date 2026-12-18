@@ -29,6 +29,16 @@ export function publishErrorMessage(err) {
 }
 
 export const UNPUBLISHED = 'Unpublished. Students no longer see this chapter; it is back in To review.';
+
+/**
+ * SEC-14: unpublish also revokes the playback links already handed out. When storage could not do that
+ * (`old_links_revoked: false`), a link shared earlier keeps working until it expires (15 minutes).
+ */
+export function unpublishedMessage(res) {
+  return res?.old_links_revoked === false
+    ? `${UNPUBLISHED} Links shared earlier may work for up to 15 minutes.`
+    : UNPUBLISHED;
+}
 const DELETE_PUBLISHED = 'This chapter is published. Unpublish it first, then delete it.';
 
 /** POST /edu_video/jobs/{id}/unpublish failed; 409 = it is not published any more (or changed meanwhile). */

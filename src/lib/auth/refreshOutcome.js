@@ -4,6 +4,8 @@
  */
 export const REFRESH_SUPERSEDED_DETAIL = 'Your session was just refreshed in another tab. Please retry.';
 export const INSTITUTION_DISABLED_DETAIL = "Your college's access has been switched off. Please contact your administrator.";
+/** SEC-13: one session per account. A sign-in on another device ends this one (backend SIGNED_IN_ELSEWHERE_DETAIL). */
+export const SIGNED_IN_ELSEWHERE_DETAIL = 'You were signed out because you signed in elsewhere.';
 
 const statusOf = (err) => err?.response?.status ?? err?.status;
 const detailOf = (err) => err?.response?.data?.detail ?? err?.data?.detail;
@@ -21,6 +23,15 @@ export function isRefreshRefused(err) {
 
 export function isInstitutionDisabled(detail) {
   return detail === INSTITUTION_DISABLED_DETAIL;
+}
+
+export function isSignedInElsewhere(detail) {
+  return detail === SIGNED_IN_ELSEWHERE_DETAIL;
+}
+
+/** A refused refresh whose sentence the login page should show: why this session ended. */
+export function isLoginNotice(detail) {
+  return isInstitutionDisabled(detail) || isSignedInElsewhere(detail);
 }
 
 /** A 401 whose refresh failed for another reason (server busy, network): the user is still signed in. */
