@@ -41,6 +41,8 @@ describe('csvCell', () => {
     ['-x', "'-x"],
     ['@foo', "'@foo"],
     ['=1,2', `"'=1,2"`],
+    ['+1+cmd|calc', "'+1+cmd|calc"],
+    ['-2+HYPERLINK("x")', `"'-2+HYPERLINK(""x"")"`],
   ])('escapes %s', (input, out) => {
     expect(csvCell(input)).toBe(out);
   });
@@ -48,6 +50,8 @@ describe('csvCell', () => {
   it('keeps phone numbers, negative numbers and plain text as they are', () => {
     expect(csvCell('+91 98765 43210')).toBe('+91 98765 43210');
     expect(csvCell('-12')).toBe('-12');
+    expect(csvCell('-12.5')).toBe('-12.5');
+    expect(csvCell('+1 (555) 010-0000')).toBe('+1 (555) 010-0000');
     expect(csvCell('Asha "A"')).toBe('"Asha ""A"""');
     expect(csvCell(null)).toBe('');
   });

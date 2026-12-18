@@ -25,11 +25,12 @@ export function saveBlob(blob, filename) {
 
 /**
  * One CSV cell. A value Excel / Sheets would run as a formula (starts with = + - @, tab or
- * carriage return) is kept as text with a leading single quote. "+91 ..." and "-" followed by a
- * digit are ordinary values (phone numbers, negative numbers) and stay as they are.
+ * carriage return) is kept as text with a leading single quote. A "+" or "-" value made only of
+ * digits, spaces, dots, dashes and brackets is an ordinary value (phone number, negative number)
+ * and stays as it is; anything more after the sign ("-1+cmd|...") is escaped.
  */
 export function csvCell(value) {
   let s = String(value ?? '');
-  if (/^([=@\t\r]|[+-](?!\d))/.test(s)) s = `'${s}`;
+  if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s().-]*\d[\d\s().-]*$/.test(s))) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
