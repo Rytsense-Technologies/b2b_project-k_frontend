@@ -1,6 +1,7 @@
 # Log
 
 ## 2027-01-01
+- HOD / Faculty videos with an API that has no `with_counts`: the four tab counts are asked once per search and reused when switching tab or page; a publish, unpublish, edit or timed reload asks again. A failed count no longer hides the list.
 - Client re-test of the code review (FE-01, 02, 04, 05, 07, 08, 12). Needs the API change of the same day; with an older API every page falls back to more requests, not to missing data.
 - FE-01 / FE-02 ([edu-video API](/api/edu-video.md)): live job lists send ONE request for all generating videos every 10 s (`GET /edu_video/jobs?job_ids=…`, was one per video every 5 s). College Admin Content never reloads its whole list on a timer: nothing is sent while nothing generates, and coming back to the tab reloads a list older than 60 s. HOD / Faculty videos get the tab counts and "Review next" in the list request (`with_counts=true`) and reload that one page every 2 minutes when idle, or when a video finishes.
 - FE-04 ([voice tutor](/flows/voice-tutor.md)): Cancel while connecting stops the call being set up.

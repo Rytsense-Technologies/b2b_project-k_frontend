@@ -30,7 +30,7 @@ import { publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishEr
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useJobPoll, patchJobPayload, isJobStalled } from '@/hooks/useJobPoll';
-import { loadReviewPage } from '@/lib/faculty/reviewPage';
+import { createReviewPageLoader } from '@/lib/faculty/reviewPage';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import {
   scopeChip, ReadOnlyNote, SubjectTag, ageLabel, useFacultySubjects, useSubjectColor,
@@ -170,9 +170,10 @@ export default function FacultyVideosPage() {
   // Server paging per tab (GET /edu_video/jobs?review_state=…&subject_id=…&q=…&page=…); to_review is oldest-sent first.
   // Tag each response with its request so a tab switch never shows the previous tab's rows with this tab's actions.
   const listKey = `${tab}|${url.subject}|${url.q}|${page}`;
+  const [reviewPages] = useState(() => createReviewPageLoader());
   // FE-02: the same request brings the tab counts and the "Review next" chapter.
   const list = useAsyncResource(
-    () => loadReviewPage({ ...filters, reviewState: REVIEW_STATE[tab], page, pageSize: PAGE_SIZE })
+    () => reviewPages.load({ ...filters, reviewState: REVIEW_STATE[tab], page, pageSize: PAGE_SIZE })
       .then((res) => ({ key: listKey, res })),
     [tab, url.subject, url.q, page],
   );
@@ -181,7 +182,10 @@ export default function FacultyVideosPage() {
   const counts = list.data?.res?.review_counts || null;
   const rows = useMemo(() => asList(listData, []), [listData]);
   const total = Number(listData?.total) || 0;
-  const reloadAll = list.reload;
+  const reloadAll = (opts) => {
+    reviewPages.forgetCounts();
+    return list.reload(opts);
+  };
 
   // Deep link (dashboard, subjects, notifications): /faculty/videos?job=<id> opens its preview —
   // only once the job is confirmed to have a finished video; otherwise say so instead of an empty player.
