@@ -43,6 +43,7 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useInviteResendHold, inviteKey, waitText } from '@/hooks/useRetryAfter';
 import { requestedEmailOf } from '@/lib/auth/emailChange';
 import { fetchAllPages } from '@/lib/api/fetchAllPages';
+import { isUuid } from '@/lib/utils';
 import { academicsApi } from '@/lib/api/superadmin/academics';
 import { useAuth } from '@/hooks/useAuth';
 import { ROLES } from '@/lib/permissions';
@@ -481,6 +482,8 @@ function StudentsWorkspace() {
   );
 
   // Programme -> semester filter options, scoped to the chosen department (academics API).
+  // ?prog= comes from the address bar and goes into an API path, so only a real id is used.
+  const prog = isUuid(url.prog) ? url.prog : '';
   const { data: programData } = useAsyncResource(
     () => fetchData(() => academicsApi.listPrograms(url.dept ? { department_id: url.dept } : {})),
     [tenantId, url.dept],
@@ -491,8 +494,8 @@ function StudentsWorkspace() {
     [programData],
   );
   const { data: programDetail } = useAsyncResource(
-    () => (url.prog ? fetchData(() => academicsApi.getProgram(url.prog)) : Promise.resolve(null)),
-    [url.prog],
+    () => (prog ? fetchData(() => academicsApi.getProgram(prog)) : Promise.resolve(null)),
+    [prog],
     { lookup: 'semesters' },
   );
   const semesterOptions = useMemo(
@@ -511,13 +514,13 @@ function StudentsWorkspace() {
       role: ROLES.STUDENT,
       status: listStatus,
       departmentId: url.dept,
-      programId: tab === 'all' ? url.prog : '',
+      programId: tab === 'all' ? prog : '',
       semesterId: tab === 'all' ? url.sem : '',
       yearOfStudy: tab === 'all' ? url.year : '',
       tenantId: tenantId || undefined,
     });
     return unwrap(res);
-  }, [tab, url.q, listStatus, url.dept, url.prog, url.sem, url.year, tenantId, page]);
+  }, [tab, url.q, listStatus, url.dept, prog, url.sem, url.year, tenantId, page]);
 
   // Status counts for the whole college (not just this page) — tab counts + status split.
   const { data: countData, reload: reloadCounts } = useAsyncResource(async () => {

@@ -1,5 +1,6 @@
 import { clearTokens } from './tokens';
 import { isLoginNotice } from './auth/refreshOutcome';
+import { clearQuizDrafts } from './student/quizDraft';
 
 /**
  * One place for "the session is gone" (FRONTEND_CHANGES.md §8): a refresh the server refused —
@@ -44,6 +45,7 @@ export function handleSessionExpired(detail) {
   if (window.location.pathname.startsWith('/auth/')) return;
   redirecting = true;
   try { clearTokens(); } catch { /* ignore */ }
+  clearQuizDrafts(); // the next account in this tab must not see the last one's ticked answers
   try {
     window.sessionStorage.removeItem('pk_user');
     if (isLoginNotice(detail)) {

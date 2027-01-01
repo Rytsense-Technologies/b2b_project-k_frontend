@@ -36,4 +36,4 @@ Then, in this order:
 
 If the API looks down: `wslrelay` can hold port 8000 after a hung distro. `wsl --shutdown`, wait, start Postgres (`pg_isready`), then uvicorn without `--reload` (bind on `/mnt/e` takes ~2 min). Alive check: `GET /api/v1/health` returns **401** (auth required). API docs are local only.
 
-Seed emails (the owner holds the password; QA helpers read `QA_PASSWORD` from the environment — never store it in the repo): `xplain@yopmail.com` · `college1@yopmail.com` · `hod@yopmail.com` · `faculty@yopmail.com` · `student@yopmail.com`. Login rate limit ~5/min.
+Seed logins (one each for Super Admin, College Admin, HOD, Faculty and Student): see the team's password manager for the emails and password; QA helpers read `QA_PASSWORD` from the environment — never store logins in the repo. Login rate limit ~5/min.

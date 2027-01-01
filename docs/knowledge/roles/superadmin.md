@@ -41,4 +41,4 @@ updated:
 Publish chapter videos (HOD/Faculty only). Restyle login. Add plans.
 
 # Scope
-Unrestricted ([tenant scope](/rules/tenant-scope.md)). First Super Admin comes from seed (`xplain@yopmail.com` locally).
+Unrestricted ([tenant scope](/rules/tenant-scope.md)). First Super Admin comes from seed (login details are in the team's password manager).
