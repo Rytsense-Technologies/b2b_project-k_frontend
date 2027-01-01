@@ -12,6 +12,11 @@ import { clearQuizDraft, loadQuizDraft, saveQuizDraft } from '@/lib/student/quiz
 import { formatDateTime } from '@/lib/student/learning';
 import { BandPill, ModernDonut, bandFor } from '@/components/shared/data-viz';
 
+/** Back on the tab: a shown result is checked again only when this old (staff may have reset the attempt). */
+const RESULT_FRESH_MS = 60 * 1000;
+/** A quiz being updated is re-checked on every return; this only folds the browser's two events into one. */
+const UPDATING_RECHECK_MS = 1000;
+
 /**
  * Student chapter assessment for one edu_video job (owner mock-ups, Oct 2026):
  *   attempt  → one question at a time, question navigator, confirm before the single submit
@@ -42,8 +47,10 @@ export default function McqStudentQuiz({
   const [updating, setUpdating] = useState(false);
   const submitRetry = useRetryAfter();
 
+  const lastLoadAt = useRef(0);
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!jobId) return;
+    lastLoadAt.current = Date.now();
     if (!silent) {
       setLoading(true);
       setLoadError('');
@@ -82,8 +89,11 @@ export default function McqStudentQuiz({
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
+    // Returning to the tab fires both visibilitychange and focus: the age check keeps it to one request (FE-08).
     const refresh = () => {
-      if (result || updating) load({ silent: true });
+      if (!result && !updating) return;
+      if (Date.now() - lastLoadAt.current < (result ? RESULT_FRESH_MS : UPDATING_RECHECK_MS)) return;
+      load({ silent: true });
     };
     const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVis);

@@ -25,7 +25,7 @@ generated:
 
 # Loop
 1. Published chapters of the student’s college + department (and programme, if set) appear on Home and My subjects. [Content access](/flows/student-content-access.md).
-2. Watch the lecture. Heartbeats `PUT /edu_video/student/watch-progress/{job_id}` store counted `percent` and `watch_complete`. Skip-ahead is `limited: true` — the student must keep watching; the server percent may lag the player.
+2. Watch the lecture. Heartbeats `PUT /edu_video/student/watch-progress/{job_id}` store counted `percent` and `watch_complete`. Skip-ahead is `limited: true` — the student must keep watching; the server percent may lag the player. They go out every 12 s only while the video plays; a pause sends the position once, then nothing until Play (FE-07).
    Topics beside the player jump back to anything already watched (never ahead). At a [practice stop](/tables/edu-video-checkpoints.md) the lecture pauses once: answer or skip, not scored.
 3. [Voice tutor](/flows/voice-tutor.md) on that chapter (voice or type-instead). History is chapter-scoped in the UI.
 4. Assessment unlocks only when the set is **approved** and `watch_complete` is true. One attempt. [MCQ](/flows/mcq-approval.md). PDF report after submit.

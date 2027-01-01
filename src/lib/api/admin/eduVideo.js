@@ -365,7 +365,7 @@ export const eduVideoApi = {
    * made from that one browser and could never show the same job to a
    * different browser/device/role.
    */
-  listJobs({ status, departmentId, q, tenantId, reviewState, subjectId, page = 1, pageSize = 25 } = {}) {
+  listJobs({ status, departmentId, q, tenantId, reviewState, subjectId, jobIds, withCounts = false, page = 1, pageSize = 25 } = {}) {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     // Reviewer tabs: to_review | changes_requested | in_progress | published (to_review is oldest first).
@@ -375,12 +375,21 @@ export const eduVideoApi = {
     if (q) params.set('q', q);
     // Super Admin only — filter platform job list to one college.
     if (tenantId) params.set('tenant_id', tenantId);
+    // Only these rows (FE-01 / FE-02: the videos being generated, in one request).
+    if (jobIds) params.set('job_ids', jobIds.join(','));
+    // Adds review_counts (jobs per reviewer tab) and next_to_review to the answer.
+    if (withCounts) params.set('with_counts', 'true');
     params.set('page', String(page));
     params.set('page_size', String(pageSize));
     const origin = getEduVideoOrigin();
     const path = `/edu_video/jobs?${params.toString()}`;
     const url = origin ? `${origin}${path}` : path;
     return eduVideoClient.get(url).then((res) => res?.data);
+  },
+
+  /** The current rows of up to 100 jobs. `job_ids` in the answer says the API applied the filter. */
+  listJobsByIds(jobIds) {
+    return this.listJobs({ jobIds, pageSize: 100 });
   },
 
   /**

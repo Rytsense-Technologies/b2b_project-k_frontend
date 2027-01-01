@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -13,31 +13,13 @@ import { FIELD_RULES } from '@/lib/validation';
 import { useAppDispatch } from '@/store/hooks';
 import { setCredentials } from '@/store/slices/authSlice';
 import { loginWithRbac, authApi } from '@/lib/api/auth';
-import { getApiErrorMessage, isCredentialFailure } from '@/lib/api/errors';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import { getPostLoginPath, isB2bRole, isPortalRole } from '@/lib/auth/rbac';
 import { clearTokens } from '@/lib/tokens';
 import ClientOnly from '@/components/shared/ClientOnly';
 import SwitchAccountDialog from '@/components/shared/SwitchAccountDialog';
 import { otherSignedInAccount } from '@/lib/auth/signedInAccount';
 import { takeLoginNotice } from '@/lib/sessionExpiry';
-
-const MAX_ATTEMPTS = 3;
-const LOCKOUT_MS = 15 * 60 * 1000;
-const LOCKOUT_KEY = 'pk_login_lockout';
-
-function getLockoutState() {
-  try {
-    const raw = localStorage.getItem(LOCKOUT_KEY);
-    if (!raw) return { count: 0, lockedUntil: 0 };
-    return JSON.parse(raw);
-  } catch {
-    return { count: 0, lockedUntil: 0 };
-  }
-}
-
-function setLockoutState(state) {
-  localStorage.setItem(LOCKOUT_KEY, JSON.stringify(state));
-}
 
 function setOnbCookie(val) {
   document.cookie = `pk_onb=${val}; path=/; max-age=86400; SameSite=Lax`;
@@ -62,7 +44,6 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(false);
-  const [lockoutRemaining, setLockoutRemaining] = useState(0);
   // D-33: the account a sign-in would replace, and what was typed, until the person decides.
   const [pending, setPending] = useState(null);
 
@@ -75,31 +56,9 @@ function LoginForm() {
     formState: { errors },
   } = useForm({ resolver: zodResolver(loginSchema), mode: 'onBlur' });
 
-  const checkLockout = useCallback(() => {
-    const { lockedUntil } = getLockoutState();
-    if (lockedUntil > Date.now()) {
-      setLockoutRemaining(lockedUntil - Date.now());
-      return true;
-    }
-    setLockoutRemaining(0);
-    return false;
-  }, []);
-
-  useEffect(() => {
-    checkLockout();
-    const id = setInterval(() => {
-      const { lockedUntil } = getLockoutState();
-      if (lockedUntil > Date.now()) {
-        setLockoutRemaining(lockedUntil - Date.now());
-      } else {
-        setLockoutRemaining(0);
-      }
-    }, 1000);
-    return () => clearInterval(id);
-  }, [checkLockout]);
-
   useEffect(() => {
     document.title = 'Sign in · Quirri';
+    try { localStorage.removeItem('pk_login_lockout'); } catch { /* private mode */ } // left by earlier versions (FE-12)
     // WIRE-09: an open session ended because the college was switched off - say why.
     const notice = takeLoginNotice();
     if (notice) toast.error(notice, { id: 'login-notice', duration: 8000 });
@@ -112,31 +71,7 @@ function LoginForm() {
     }
   }, [router]);
 
-  const recordFailure = () => {
-    const state = getLockoutState();
-    state.count += 1;
-    if (state.count >= MAX_ATTEMPTS) {
-      state.lockedUntil = Date.now() + LOCKOUT_MS;
-      state.count = 0;
-    }
-    setLockoutState(state);
-    checkLockout();
-  };
-
-  const clearLockout = () => {
-    localStorage.removeItem(LOCKOUT_KEY);
-    setLockoutRemaining(0);
-  };
-
-  const isLockedOut = lockoutRemaining > 0;
-  const lockoutMinutes = Math.ceil(lockoutRemaining / 60000);
-
   const onSubmit = async (data, switching = false) => {
-    if (checkLockout()) {
-      toast.error(`Too many failed attempts. Try again in ${lockoutMinutes} minutes.`);
-      return;
-    }
-
     setLoading(true);
     try {
       const current = switching ? '' : await otherSignedInAccount(data.email);
@@ -150,8 +85,6 @@ function LoginForm() {
         toast.error('Unexpected login response from server.');
         return;
       }
-
-      clearLockout();
 
       const { user, role, tenant_id, permissions } = session;
       const isB2b = isB2bRole(role);
@@ -198,9 +131,7 @@ function LoginForm() {
 
       router.push(getPostLoginPath(role, onbStep));
     } catch (err) {
-      if (isCredentialFailure(err)) {
-        recordFailure();
-      }
+      // FE-12: only the server counts and limits wrong tries; the browser keeps no lockout of its own.
       toast.error(getApiErrorMessage(err, 'Invalid email or password.'));
     } finally {
       setLoading(false);
@@ -222,73 +153,44 @@ function LoginForm() {
               : 'Sign in to Quirri'}
           </p>
 
-          {isLockedOut ? (
-            <>
-              <div className="notice err">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="4" y="10" width="16" height="10" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                </svg>
-                <div>
-                  <b>Too many failed attempts</b>
-                  Wait {lockoutMinutes} minute{lockoutMinutes === 1 ? '' : 's'} before trying again,
-                  or reset your password if you have forgotten it.
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-ghost btn-block"
-                onClick={() => {
-                  clearLockout();
-                  toast.success('You can try signing in again.');
-                }}
-              >
-                Try again now
-              </button>
-              <a className="btn btn-ghost btn-block" href="/auth/forgot-password" style={{ marginTop: 8 }}>
-                Reset password
-              </a>
-            </>
-          ) : (
-            <form method="post" onSubmit={handleSubmit((data) => onSubmit(data))} noValidate>
-              <Controller
-                control={control}
-                name="email"
-                defaultValue=""
-                render={({ field, fieldState }) => (
-                  <QuirriControlledField
-                    fieldType="email"
-                    label="Email"
-                    name={field.name}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
-                    error={fieldState.error}
-                    placeholder="you@college.edu"
-                  />
-                )}
-              />
-
-              <div className="field">
-                <label htmlFor="password">Password</label>
-                <PasswordInput
-                  id="password"
-                  register={register('password')}
-                  error={errors.password?.message}
-                  maxLength={FIELD_RULES.password.max}
+          <form method="post" onSubmit={handleSubmit((data) => onSubmit(data))} noValidate>
+            <Controller
+              control={control}
+              name="email"
+              defaultValue=""
+              render={({ field, fieldState }) => (
+                <QuirriControlledField
+                  fieldType="email"
+                  label="Email"
+                  name={field.name}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  inputRef={field.ref}
+                  error={fieldState.error}
+                  placeholder="you@college.edu"
                 />
-              </div>
+              )}
+            />
 
-              <div className="auth-row">
-                <a className="link" href="/auth/forgot-password">Forgot password?</a>
-              </div>
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <PasswordInput
+                id="password"
+                register={register('password')}
+                error={errors.password?.message}
+                maxLength={FIELD_RULES.password.max}
+              />
+            </div>
 
-              <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in'}
-              </button>
-            </form>
-          )}
+            <div className="auth-row">
+              <a className="link" href="/auth/forgot-password">Forgot password?</a>
+            </div>
+
+            <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
         </div>
 
         <p className="auth-foot">

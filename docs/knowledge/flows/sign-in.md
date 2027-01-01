@@ -14,7 +14,7 @@ generated:
 ---
 # Steps
 1. Person opens `/auth/login` (or `/admin/login`, `/faculty/login`, `/student/login` — same frozen centered card, they redirect here).
-2. `POST /auth/login` with email + password. Success sets **httpOnly** access (30 min) and refresh (30 days) cookies. Failure increments `failed_login_count`; lockout uses `locked_until`. About **5 attempts/min** platform-wide for this route — wait ~15s between Playwright portal logins.
+2. `POST /auth/login` with email + password. Success sets **httpOnly** access (30 min) and refresh (30 days) cookies. Failure increments `failed_login_count`; lockout uses `locked_until`. Only the server counts and limits wrong tries: the browser keeps no lockout of its own, the form always stays usable and shows the server's answer (FE-12). About **5 attempts/min** platform-wide for this route — wait ~15s between Playwright portal logins.
 3. `GET /auth/me` hydrates the session (`user` plus tenant/university/programme/semester names). Middleware (`src/middleware.js`) sends the role home:
    - `superadmin` → `/superadmin/dashboard`
    - `college_admin` → `/admin/dashboard`

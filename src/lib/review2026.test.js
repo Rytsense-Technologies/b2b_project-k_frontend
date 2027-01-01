@@ -7,8 +7,7 @@ import { getApiErrorMessage, isCredentialFailure, withReadableMessage } from './
 import { portalOf, roleFitsPath, enforcePortal } from './auth/portalGuard';
 import { stripTokenFromUrl } from './auth/oneTimeToken';
 import {
-  isJobStalled, jobsToTrack, mergeJobStatus, patchJobPayload, nextDelay, JOB_STALL_MS, JOB_POLL_MAX_TRACKED,
-  JOB_POLL_ACTIVE_MS, JOB_POLL_BUSY_MS, JOB_POLL_IDLE_MS,
+  isJobStalled, jobsToTrack, mergeJobStatus, patchJobPayload, JOB_STALL_MS, JOB_POLL_MAX_TRACKED,
 } from '@/hooks/useJobPoll';
 import { RENEW_FAILED_MESSAGE, markRenewFailed } from './auth/refreshOutcome';
 
@@ -132,13 +131,6 @@ describe('job polling helpers (FE-01, FE-02)', () => {
     expect(patchJobPayload({ items: [row], total: 1 }, byId)).toMatchObject({ total: 1, items: [{ status: 'DONE' }] });
     expect(patchJobPayload(null, byId)).toBe(null);
   });
-  it('polls fast for a few jobs, slower for many, slowest when idle', () => {
-    const running = (n) => Array.from({ length: n }, (_, i) => ({ job_id: `j${i}`, status: 'RENDERING', updated_at: new Date().toISOString() }));
-    expect(nextDelay([])).toBe(JOB_POLL_IDLE_MS);
-    expect(nextDelay(running(3))).toBe(JOB_POLL_ACTIVE_MS);
-    expect(nextDelay(running(JOB_POLL_MAX_TRACKED + 1))).toBe(JOB_POLL_BUSY_MS);
-  });
-
   it('a 401 whose refresh failed for another reason reads as "could not renew", not signed out', () => {
     const e = markRenewFailed(axiosErr(401, 'Not authenticated'));
     expect(e.message).toBe(RENEW_FAILED_MESSAGE);
@@ -147,6 +139,6 @@ describe('job polling helpers (FE-01, FE-02)', () => {
 
   it('has a sane cap for per-job checks', () => {
     expect(JOB_POLL_MAX_TRACKED).toBeGreaterThan(0);
-    expect(JOB_POLL_MAX_TRACKED).toBeLessThanOrEqual(20);
+    expect(JOB_POLL_MAX_TRACKED).toBeLessThanOrEqual(5);
   });
 });

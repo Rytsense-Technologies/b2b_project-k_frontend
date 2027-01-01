@@ -1,10 +1,10 @@
 /**
  * Quiz state per chapter for the student pages, without one GET per chapter (redesign X8).
  *
- *   GET /mcq/my-attempts      → every submitted quiz (score + attempted state) in one call
- *   GET /mcq/jobs/{job_id}    → only for a fully watched chapter with no attempt, where the page
- *                               needs to know if its assessment is open or not published yet.
- *                               Not capped: each one is a chapter the student can act on.
+ *   GET /mcq/my-attempts      → every submitted quiz (score + attempted state) and `open_job_ids`,
+ *                               the quizzes the student can take now, in one call (FE-08)
+ *   GET /mcq/jobs/{job_id}    → only when that call failed, or the API is older and sends no
+ *                               `open_job_ids`: one per watched chapter with no attempt.
  *
  * Unwatched chapters with no attempt are left out of the map (state unknown — the pages show
  * "watch to unlock" from the watch percentage, never a guess about the quiz).
@@ -26,7 +26,7 @@ function shared(key, request) {
 }
 
 /**
- * FE-08: a chapter's availability answer is kept for a short while, so moving between the student
+ * FE-08 (older API only): a chapter's availability answer is kept for a short while, so moving between the student
  * pages does not ask again for every watched chapter. Scores never come from here (my-attempts is
  * always fresh); only "open" and "not published yet" are kept, "watch required" is always re-asked.
  */
@@ -57,8 +57,9 @@ export async function loadQuizStates(chapters) {
   const list = (chapters || []).filter((j) => j?.job_id);
   const map = new Map();
   let attempts = null;
+  let openJobIds = null;
   try {
-    attempts = await shared('attempts', () => mcqApi.myAttempts());
+    ({ attempts, openJobIds } = await shared('attempts', () => mcqApi.myQuizzes()));
   } catch {
     attempts = null;
   }
@@ -76,6 +77,18 @@ export async function loadQuizStates(chapters) {
         submittedAt: a.submitted_at,
       });
     });
+  }
+
+  if (attempts && openJobIds) {
+    // The same answer names every open quiz; a watched chapter that is not in it has none published yet.
+    const open = new Set(openJobIds);
+    list.forEach((j) => {
+      const id = String(j.job_id);
+      if (map.has(id)) return;
+      if (open.has(id)) map.set(id, { state: 'open' });
+      else if (watched(j)) map.set(id, { state: 'unavailable' });
+    });
+    return map;
   }
 
   // Availability lookups: attempts unavailable → every chapter; otherwise watched chapters without an attempt.

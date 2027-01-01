@@ -61,7 +61,7 @@ export default function VoiceQnaPanel({
   const audioEls = useRef([]);
   const pollRef = useRef(null);
   const pollBusy = useRef(false);
-  /** FE-04: bumped by every new call and by leaving the page; an older call's awaits stop when it changes. */
+  /** FE-04: bumped by every new call, by Cancel / End and by leaving the page; an older call's awaits stop when it changes. */
   const callSeq = useRef(0);
   const chatRef = useRef(null);
   const transcriptRef = useRef(null);
@@ -360,9 +360,11 @@ export default function VoiceQnaPanel({
   };
 
   const hangUp = async () => {
+    callSeq.current += 1; // FE-04: Cancel while connecting - the call still being set up must stop, not join later
     await disconnectRoom();
     setPhase('idle');
     setTutorJoined(false);
+    setNeedsAudioUnlock(false);
     setMicMuted(false);
     await loadList();
     if (conversationId) loadDetail(conversationId, { quiet: true });

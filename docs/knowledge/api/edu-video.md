@@ -14,7 +14,7 @@ generated:
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `POST` | `/edu_video/upload` | CA, SA (UI); API also HOD / Faculty in scope | college-scoped uploads need `chapter_id` (422); 429 over the college's daily upload cap (message shown verbatim) |
-| `GET` | `/edu_video/jobs` | CA, HOD, Faculty, SA | scoped list; filters `review_state` (to_review - oldest sent first / changes_requested / in_progress / published), `subject_id`, status, department_id, q; `subject_id`, `subject_name`, `can_review`, `changes_requested_at`, `change_note`, `mcq_status`, `mcq_approved`, `mcq_question_count` |
+| `GET` | `/edu_video/jobs` | CA, HOD, Faculty, SA | scoped list; filters `review_state` (to_review - oldest sent first / changes_requested / in_progress / published), `subject_id`, status, department_id, q, `job_ids` (comma-separated, max 100: only those rows; the answer echoes `job_ids`); `with_counts=true` adds `review_counts` (jobs per review_state, same filters) and `next_to_review` (the longest waiting row); rows carry `subject_id`, `subject_name`, `can_review`, `changes_requested_at`, `change_note`, `mcq_status`, `mcq_approved`, `mcq_question_count` |
 | `GET/PUT` | `/jobs/{id}/plan` | CA, SA (UI); API also HOD / Faculty in scope | lesson plan |
 | `POST` | `/jobs/{id}/submit · /send_to_teacher · /send-to-hod` | CA, SA (UI); API also HOD / Faculty in scope | send-to-hod needs `chapter_id` (400) |
 | `PATCH` | `/jobs/{id}/chapter` | CA, SA (UI); API also HOD / Faculty in scope | link to chapter (required before send/publish for legacy unlinked jobs) |
