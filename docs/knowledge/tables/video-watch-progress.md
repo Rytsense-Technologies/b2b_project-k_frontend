@@ -20,7 +20,7 @@ generated:
 | `updated_at` |  |
 
 # Notes
-Unlocks the assessment when `watch_complete` is true (counted `percent` at 100%). Skip-ahead heartbeats may set `limited: true` without completing. Changing department deletes these rows for the previous department.
+Unlocks the assessment when `watch_complete` is true (counted `percent` at 100%). Skip-ahead heartbeats may set `limited: true` without completing. A paused or finished player sends no heartbeat (one report at the pause, one at the end). Changing department deletes these rows for the previous department.
 
 # Related
 [completion](/metrics/completion.md) · [watch time](/metrics/watch-time.md)

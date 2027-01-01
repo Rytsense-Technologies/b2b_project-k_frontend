@@ -48,11 +48,16 @@ export const mcqApi = {
   },
 
   /**
-   * GET /mcq/my-attempts — every quiz the signed-in student submitted, with its chapter job_id.
-   * One call instead of get(jobId) per chapter. Returns [{ job_id, percentage, correct_count, total_questions, submitted_at }].
+   * GET /mcq/my-attempts — every quiz the signed-in student submitted, and the ones they can take now.
+   * One call instead of get(jobId) per chapter (FE-08). Returns
+   *   attempts:   [{ job_id, percentage, correct_count, total_questions, submitted_at }]
+   *   openJobIds: string[], or null when the API is older and does not send `open_job_ids`.
    */
-  myAttempts() {
-    return api.get('/mcq/my-attempts').then((res) => res?.data?.items || []);
+  myQuizzes() {
+    return api.get('/mcq/my-attempts').then((res) => ({
+      attempts: res?.data?.items || [],
+      openJobIds: Array.isArray(res?.data?.open_job_ids) ? res.data.open_job_ids.map(String) : null,
+    }));
   },
 
   /**

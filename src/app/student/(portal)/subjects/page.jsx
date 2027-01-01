@@ -28,6 +28,7 @@ import {
 } from '@/lib/student/learning';
 import TopicMarkers from '@/components/shared/TopicMarkers';
 import CheckpointPrompt from '@/components/student/CheckpointPrompt';
+import { startWatchHeartbeat } from '@/lib/student/watchHeartbeat';
 import { dueCheckpoint, watchedUpTo } from '@/lib/videoTimeline';
 import { CaptionsButton, CaptionsTrack, CaptionsTranscript, CaptionWords, useCaptions } from '@/components/shared/VideoCaptions';
 import '@/styles/student-learning.css';
@@ -56,10 +57,15 @@ const WATCH_VERIFY_MS = 15000;
 /** FE-07: the "verifying your progress" loop gives up after this many checks (about 5 minutes). */
 const WATCH_VERIFY_MAX = 20;
 
-/** Quiz states from GET /mcq/my-attempts (+ availability for watched, unattempted chapters) — no per-chapter N+1, no cap. */
+/** Quiz states from one GET /mcq/my-attempts (scores and open quizzes) — no request per chapter (FE-08). */
 function useQuizStatuses(videos, watchCompleteByJob = {}) {
+  const doneRef = useRef(new Set());
+  // A submitted quiz marks its chapter watched on this page. That came from this answer, so it must not ask again (FE-08).
   const key = useMemo(
-    () => videos.map((v) => `${v.job_id}:${watchCompleteByJob[v.job_id] ?? v.watch_complete ?? ''}`).join(','),
+    () => videos.map((v) => {
+      const live = doneRef.current.has(v.job_id) ? null : watchCompleteByJob[v.job_id];
+      return `${v.job_id}:${Boolean(live ?? v.watch_complete)}`;
+    }).join(','),
     [videos, watchCompleteByJob],
   );
   const { data } = useAsyncResource(async () => {
@@ -69,6 +75,7 @@ function useQuizStatuses(videos, watchCompleteByJob = {}) {
       watch_complete: Boolean(watchCompleteByJob[v.job_id] ?? v.watch_complete),
     }));
     const map = await loadQuizStates(chapters);
+    doneRef.current = new Set([...map].filter(([, q]) => q?.state === 'done').map(([id]) => id));
     return Object.fromEntries(map);
   }, [key]);
   // `ready` keeps loading states honest: no "Locked" / "Not published" before the lookups land.
@@ -619,6 +626,8 @@ function SubjectView({
   const maxWatchedRef = useRef(0);
   const lastClaimRef = useRef({ percent: 0, maxPos: 0 });
   const verifyRef = useRef(null);
+  /** FE-07: sends the position once when the student pauses; null while no lecture is loaded. */
+  const heartbeatRef = useRef(null);
 
   const persistProgress = useCallback(async (jobId, percent, maxPos) => {
     if (!jobId) return null;
@@ -693,18 +702,20 @@ function SubjectView({
   useEffect(() => {
     // Nothing is reported for a lecture that has not loaded, or failed to: watching starts with a video.
     if (!watching || !loaded || loadFailed || !activeJob?.job_id) return undefined;
-    // FE-07: report only when the watched position moved. A paused or finished video
-    // sent a PUT every 12 s (about 300 an hour per student) that could not change anything.
-    let sent = -1;
-    const tick = () => {
-      const { percent, maxPos } = claimFromPlayer();
-      if (sent >= 0 && Math.round(maxPos) === sent) return; // paused, ended or not moving: nothing new
-      sent = Math.round(maxPos);
-      persistProgress(activeJob.job_id, percent, maxPos);
+    // FE-07: silent while paused or ended (startWatchHeartbeat).
+    const jobId = activeJob.job_id;
+    const heartbeat = startWatchHeartbeat({
+      player: () => videoRef.current,
+      claim: claimFromPlayer,
+      lastClaim: () => lastClaimRef.current,
+      send: (percent, maxPos) => persistProgress(jobId, percent, maxPos),
+      intervalMs: WATCH_HEARTBEAT_MS,
+    });
+    heartbeatRef.current = heartbeat;
+    return () => {
+      heartbeatRef.current = null;
+      heartbeat.stop();
     };
-    tick();
-    const id = setInterval(tick, WATCH_HEARTBEAT_MS);
-    return () => clearInterval(id);
   }, [watching, loaded, loadFailed, activeJob?.job_id, claimFromPlayer, persistProgress]);
 
   const onLoadFailed = () => {
@@ -795,7 +806,8 @@ function SubjectView({
     lastClaimRef.current = { percent: 100, maxPos: maxWatchedRef.current };
     setWatching(false);
     const res = await persistProgress(activeJob.job_id, 100, maxWatchedRef.current);
-    if (res && !res.watch_complete) startVerify(activeJob.job_id);
+    // No answer (a dropped request) is asked again too, so the assessment does not stay locked.
+    if (!res?.watch_complete) startVerify(activeJob.job_id);
     else stopVerify();
   };
 
@@ -874,6 +886,7 @@ function SubjectView({
                   onError={onLoadFailed}
                   onLoadedMetadata={onLoaded}
                   onTimeUpdate={onTimeUpdate}
+                  onPause={() => heartbeatRef.current?.onPause()}
                   onEnded={onEnded}
                   onSeeking={() => { prevTimeRef.current = videoRef.current?.currentTime || 0; }}
                   onPlay={() => { if (checkpoint) videoRef.current?.pause(); }}

@@ -1,14 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createRefreshGate } from '@/lib/refreshGate';
-
-/** Regaining focus fires both visibilitychange and focus: refresh once. */
-const FOCUS_GAP_MS = 5000;
+import { createLiveRefresh } from '@/lib/liveRefresh';
 
 /**
  * Live data, the same way the student pages do it: call `refresh` every
- * `intervalMs` while the tab is visible and again whenever it regains focus.
+ * `intervalMs` while the tab is visible, and when it regains focus if the data is
+ * older than that (FE-05: focus soon after loading fetched everything again).
  * Returns the time of the last refresh (for a "Live · updated …" stamp).
  */
 export function useLiveRefresh(refresh, intervalMs = 60000) {
@@ -17,21 +15,18 @@ export function useLiveRefresh(refresh, intervalMs = 60000) {
   ref.current = refresh;
 
   useEffect(() => {
-    const run = () => {
-      if (document.visibilityState !== 'visible') return;
-      Promise.resolve(ref.current?.()).catch(() => {}).finally(() => setUpdatedAt(Date.now()));
-    };
-    const gate = createRefreshGate(FOCUS_GAP_MS);
-    const onReturn = () => {
-      if (document.visibilityState === 'visible' && gate()) run();
-    };
-    const id = setInterval(run, intervalMs);
-    document.addEventListener('visibilitychange', onReturn);
-    window.addEventListener('focus', onReturn);
+    const live = createLiveRefresh({
+      refresh: () => ref.current?.(),
+      intervalMs,
+      isVisible: () => document.visibilityState === 'visible',
+      onDone: () => setUpdatedAt(Date.now()),
+    });
+    document.addEventListener('visibilitychange', live.onReturn);
+    window.addEventListener('focus', live.onReturn);
     return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onReturn);
-      window.removeEventListener('focus', onReturn);
+      live.stop();
+      document.removeEventListener('visibilitychange', live.onReturn);
+      window.removeEventListener('focus', live.onReturn);
     };
   }, [intervalMs]);
 

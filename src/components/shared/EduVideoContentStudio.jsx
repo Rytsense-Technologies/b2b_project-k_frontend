@@ -477,8 +477,8 @@ function ContentStudio({ platformScope = false }) {
     [jobs],
   );
 
-  // FE-01: live status without re-downloading the whole list - only generating jobs are asked about
-  // every few seconds; the full list reloads once a minute while nothing runs (useJobPoll).
+  // FE-01: this list is every chapter (stages are counted here), so it is never reloaded on a timer: one small request
+  // refreshes the rows being generated, and nothing is sent while nothing runs. Coming back to the tab reloads an old list.
   useJobPoll({
     jobs,
     reloadAll: reloadJobs,

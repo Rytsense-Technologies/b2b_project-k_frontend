@@ -1,5 +1,14 @@
 # Log
 
+## 2027-01-01
+- Client re-test of the code review (FE-01, 02, 04, 05, 07, 08, 12). Needs the API change of the same day; with an older API every page falls back to more requests, not to missing data.
+- FE-01 / FE-02 ([edu-video API](/api/edu-video.md)): live job lists send ONE request for all generating videos every 10 s (`GET /edu_video/jobs?job_ids=…`, was one per video every 5 s). College Admin Content never reloads its whole list on a timer: nothing is sent while nothing generates, and coming back to the tab reloads a list older than 60 s. HOD / Faculty videos get the tab counts and "Review next" in the list request (`with_counts=true`) and reload that one page every 2 minutes when idle, or when a video finishes.
+- FE-04 ([voice tutor](/flows/voice-tutor.md)): Cancel while connecting stops the call being set up.
+- FE-05: Super Admin dashboard, notifications and health refresh on tab focus only when their data is 60 s old (focus a few seconds after loading used to fetch everything again).
+- FE-07 ([watch progress](/tables/video-watch-progress.md)): no heartbeat while the lecture is paused; pausing, or leaving the chapter, saves the position once. After a skip ahead the re-watched part is reported until the server has counted it.
+- FE-08 ([MCQ API](/api/mcq.md)): `GET /mcq/my-attempts` also returns `open_job_ids`, so student pages make no request per watched chapter; the quiz page asks at most once on returning to the tab.
+- FE-12 ([sign-in](/flows/sign-in.md)): the browser's own 15-minute lockout is removed; only the server limits wrong passwords.
+
 ## 2026-12-07
 - Backend `arun_master_24082026` now equals `dev` (afb9633): the backend team merged our 3 Dec handoff into dev and added follow-the-PPT mode, deck check, D-77 / D-79 voice filtering and a Tamil tutor model.
 - Video players (D-68 / D-37): the student page, the preview window and the new-tab player share `components/shared/VideoCaptions.jsx`: captions track only when `GET /edu_video/captions/{id}` is 200, off by default, "Show captions" / "Hide captions" following the player menu; with captions on, the current caption's words sit under the video with the spoken word highlighted (`GET /captions/{id}/words`, estimates, not for seeking or progress; the video's own caption line is hidden then, except in full screen; on 404 captions work as before); a Show transcript panel lists the phrases from the loaded track (no second download), marks the spoken one, jumps on click, scrolls only inside itself. Students cannot jump past what they watched ("Watch up to here to unlock") until the lecture is complete; staff can. The new-tab player also shows topics. A topic picked before the lecture starts starts it and jumps once it has loaded.

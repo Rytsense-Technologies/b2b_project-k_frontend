@@ -30,6 +30,7 @@ import { publishErrorMessage, publishNeedsChapter, publishedMessage, unpublishEr
 import { asList, apiErrorMessage } from '@/lib/api/superadmin/http';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useJobPoll, patchJobPayload, isJobStalled } from '@/hooks/useJobPoll';
+import { loadReviewPage } from '@/lib/faculty/reviewPage';
 import { useQuirriTip } from '@/components/superadmin/QuirriTooltip';
 import {
   scopeChip, ReadOnlyNote, SubjectTag, ageLabel, useFacultySubjects, useSubjectColor,
@@ -86,6 +87,9 @@ const TABS = [
   { value: 'progress', label: 'In progress' },
   { value: 'published', label: 'Published' },
 ];
+
+/** FE-02: pace of the page reload while no video is generating. */
+const REVIEW_IDLE_MS = 120000;
 
 /** One chapter row: icon tile · title + meta · status · actions. */
 function ChapterRow({ icon = 'video', iconTone = '', title, meta, status, actions, children }) {
@@ -166,21 +170,18 @@ export default function FacultyVideosPage() {
   // Server paging per tab (GET /edu_video/jobs?review_state=…&subject_id=…&q=…&page=…); to_review is oldest-sent first.
   // Tag each response with its request so a tab switch never shows the previous tab's rows with this tab's actions.
   const listKey = `${tab}|${url.subject}|${url.q}|${page}`;
+  // FE-02: the same request brings the tab counts and the "Review next" chapter.
   const list = useAsyncResource(
-    () => eduVideoApi.listJobs({ ...filters, reviewState: REVIEW_STATE[tab], page, pageSize: PAGE_SIZE })
+    () => loadReviewPage({ ...filters, reviewState: REVIEW_STATE[tab], page, pageSize: PAGE_SIZE })
       .then((res) => ({ key: listKey, res })),
     [tab, url.subject, url.q, page],
   );
   const listData = list.data?.key === listKey ? list.data.res : null;
-  // Tab counts: one page_size=1 request per state (also gives "Review next").
-  const counts = useAsyncResource(
-    () => Promise.all(TABS.map((t) => eduVideoApi.listJobs({ ...filters, reviewState: REVIEW_STATE[t.value], page: 1, pageSize: 1 })))
-      .then((res) => Object.fromEntries(TABS.map((t, i) => [t.value, res[i]]))),
-    [url.subject, url.q],
-  );
+  // Kept from the last answer while another tab or page loads, so the numbers do not blink.
+  const counts = list.data?.res?.review_counts || null;
   const rows = useMemo(() => asList(listData, []), [listData]);
   const total = Number(listData?.total) || 0;
-  const reloadAll = (opts) => Promise.all([list.reload(opts), counts.reload(opts)]);
+  const reloadAll = list.reload;
 
   // Deep link (dashboard, subjects, notifications): /faculty/videos?job=<id> opens its preview —
   // only once the job is confirmed to have a finished video; otherwise say so instead of an empty player.
@@ -209,11 +210,13 @@ export default function FacultyVideosPage() {
     if (url.job) setUrl({ job: '' });
   };
 
-  // FE-02: generating rows are checked one by one every few seconds (no list or count calls); the list
-  // and the tab counts reload once a minute while nothing runs, and a stuck job stops the fast poll.
+  // FE-02: one request covers every generating row; the page shown (with its counts) reloads when a video finishes,
+  // and every two minutes while nothing runs, so chapters sent for review still appear.
   useJobPoll({
     jobs: rows,
     reloadAll,
+    onFinished: reloadAll,
+    idleMs: REVIEW_IDLE_MS,
     patch: (byId) => list.setData((prev) => (prev?.res ? { ...prev, res: patchJobPayload(prev.res, byId) } : prev)),
   });
 
@@ -260,7 +263,7 @@ export default function FacultyVideosPage() {
   const ready = Boolean(listData) && !list.error;
   const filtering = Boolean(url.q || url.subject);
   const readOnly = Boolean(scope?.read_only);
-  const nextUp = asList(counts.data?.review, [])[0] || null;
+  const nextUp = list.data?.res?.next_to_review || null;
   const where = !scope ? 'your scope' : scope.is_hod ? 'your department' : scope.subject_limited ? 'your subjects' : 'your department';
   const clear = () => { setSearch(''); setUrl({ q: '', subject: '' }); };
 
@@ -449,7 +452,7 @@ export default function FacultyVideosPage() {
         idBase="fa-videos"
         value={tab}
         onChange={setTab}
-        tabs={TABS.map((t) => ({ ...t, count: counts.data ? Number(counts.data[t.value]?.total) || 0 : null }))}
+        tabs={TABS.map((t) => ({ ...t, count: counts ? Number(counts[REVIEW_STATE[t.value]]) || 0 : null }))}
       />
       </div>
 
@@ -573,7 +576,7 @@ export default function FacultyVideosPage() {
         onClose={closePreview}
         title={previewJob?.chapter_title
           || rows.find((j) => j.job_id === previewJob?.job_id)?.chapter_title
-          || asList(counts.data?.review, []).find((j) => j.job_id === previewJob?.job_id)?.chapter_title
+          || (nextUp?.job_id === previewJob?.job_id ? nextUp?.chapter_title : '')
           || 'Video preview'}
         src={previewJob ? eduVideoApi.getDownloadUrl(previewJob.job_id) : null}
         jobId={previewJob?.job_id}
