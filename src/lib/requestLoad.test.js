@@ -4,7 +4,7 @@ import {
   fetchJobStates, jobsToCheck, nextDelay, resetJobPollSupport,
   JOB_POLL_ACTIVE_MS, JOB_POLL_BATCH, JOB_POLL_FALLBACK_MS, JOB_POLL_MAX_TRACKED, JOB_POLL_STALLED_MS, JOB_STALL_MS,
 } from '@/hooks/useJobPoll';
-import { loadReviewPage } from '@/lib/faculty/reviewPage';
+import { createReviewPageLoader } from '@/lib/faculty/reviewPage';
 import { createLiveRefresh } from '@/lib/liveRefresh';
 
 const running = (n, over = {}) => Array.from({ length: n }, (_, i) => ({
@@ -80,26 +80,50 @@ describe('fetchJobStates', () => {
   });
 });
 
-describe('loadReviewPage (HOD / Faculty videos)', () => {
+describe('createReviewPageLoader (HOD / Faculty videos)', () => {
   it('is one request when the API sends the tab counts', async () => {
     const answer = { items: [], total: 0, review_counts: { to_review: 2 }, next_to_review: { job_id: 'a' } };
     const api = { listJobs: vi.fn(async () => answer) };
-    expect(await loadReviewPage({ reviewState: 'published', page: 1 }, api)).toBe(answer);
+    expect(await createReviewPageLoader(api).load({ reviewState: 'published', page: 1 })).toBe(answer);
     expect(api.listJobs).toHaveBeenCalledTimes(1);
     expect(api.listJobs).toHaveBeenCalledWith({ reviewState: 'published', page: 1, withCounts: true });
   });
-  it('still shows right counts with an older API', async () => {
-    const totals = { to_review: 3, changes_requested: 1, in_progress: 0, published: 9 };
-    const api = {
-      listJobs: vi.fn(async ({ reviewState, withCounts }) => (withCounts
-        ? { items: [{ job_id: 'p' }], total: 9 }
-        : { items: [{ job_id: `first-${reviewState}` }], total: totals[reviewState] })),
-    };
-    const res = await loadReviewPage({ reviewState: 'published', q: 'x', subjectId: 's', page: 2, pageSize: 25 }, api);
-    expect(res.items).toEqual([{ job_id: 'p' }]);
-    expect(res.review_counts).toEqual(totals);
-    expect(res.next_to_review).toEqual({ job_id: 'first-to_review' });
-    expect(api.listJobs).toHaveBeenLastCalledWith({ q: 'x', subjectId: 's', reviewState: 'published', page: 1, pageSize: 1 });
+
+  const totals = { to_review: 3, changes_requested: 1, in_progress: 0, published: 9 };
+  const olderApi = () => ({
+    listJobs: vi.fn(async ({ reviewState, withCounts }) => (withCounts
+      ? { items: [{ job_id: `row-${reviewState}` }], total: 9 }
+      : { items: [{ job_id: `first-${reviewState}` }], total: totals[reviewState] })),
+  });
+
+  it('with an older API: counts once, then one request per tab or page until a reload', async () => {
+    const api = olderApi();
+    const pages = createReviewPageLoader(api);
+    const first = await pages.load({ reviewState: 'to_review', page: 1 });
+    expect(first.review_counts).toEqual(totals);
+    expect(first.next_to_review).toEqual({ job_id: 'first-to_review' });
+    expect(api.listJobs).toHaveBeenCalledTimes(5);
+    const second = await pages.load({ reviewState: 'published', page: 2 });
+    expect(second.items).toEqual([{ job_id: 'row-published' }]);
+    expect(second.review_counts).toEqual(totals);
+    expect(api.listJobs).toHaveBeenCalledTimes(6);
+    await pages.load({ reviewState: 'published', page: 1, q: 'x' }); // another search has other counts
+    expect(api.listJobs).toHaveBeenCalledTimes(11);
+    pages.forgetCounts();
+    await pages.load({ reviewState: 'published', page: 1, q: 'x' });
+    expect(api.listJobs).toHaveBeenCalledTimes(16);
+  });
+
+  it('shows the list when the counts fail, and asks for them again next time', async () => {
+    const api = olderApi();
+    const pages = createReviewPageLoader(api);
+    const normal = api.listJobs.getMockImplementation();
+    api.listJobs.mockImplementation(async (p) => { if (!p.withCounts) throw new Error('offline'); return normal(p); });
+    const res = await pages.load({ reviewState: 'published', page: 1 });
+    expect(res.items).toHaveLength(1);
+    expect(res.review_counts).toBeUndefined();
+    api.listJobs.mockImplementation(normal);
+    expect((await pages.load({ reviewState: 'published', page: 1 })).review_counts).toEqual(totals);
   });
 });
 
